@@ -35,6 +35,24 @@ function ensureArticlesTable(PDO $db) {
                 `updated_at` DATETIME DEFAULT CURRENT_TIMESTAMP ON UPDATE CURRENT_TIMESTAMP
             ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4;
         ");
+
+        $db->exec("
+            CREATE TABLE IF NOT EXISTS `article_reads` (
+                `id` INT AUTO_INCREMENT PRIMARY KEY,
+                `article_id` INT NOT NULL,
+                `reader_hash` VARCHAR(64) NOT NULL,
+                `read_date` VARCHAR(10) NOT NULL,
+                `created_at` DATETIME DEFAULT CURRENT_TIMESTAMP,
+                UNIQUE KEY `uniq_article_reader` (`article_id`, `reader_hash`)
+            ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4;
+        ");
+
+        $db->exec("
+            CREATE TABLE IF NOT EXISTS `app_migrations` (
+                `migration_key` VARCHAR(80) PRIMARY KEY,
+                `applied_at` DATETIME DEFAULT CURRENT_TIMESTAMP
+            ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4;
+        ");
     } else {
         $db->exec("
             CREATE TABLE IF NOT EXISTS articles (
@@ -55,6 +73,24 @@ function ensureArticlesTable(PDO $db) {
                 updated_at DATETIME DEFAULT CURRENT_TIMESTAMP
             );
         ");
+
+        $db->exec("
+            CREATE TABLE IF NOT EXISTS article_reads (
+                id INTEGER PRIMARY KEY AUTOINCREMENT,
+                article_id INTEGER NOT NULL,
+                reader_hash TEXT NOT NULL,
+                read_date TEXT NOT NULL,
+                created_at DATETIME DEFAULT CURRENT_TIMESTAMP,
+                UNIQUE (article_id, reader_hash)
+            );
+        ");
+
+        $db->exec("
+            CREATE TABLE IF NOT EXISTS app_migrations (
+                migration_key TEXT PRIMARY KEY,
+                applied_at DATETIME DEFAULT CURRENT_TIMESTAMP
+            );
+        ");
     }
 
     // Cek apakah sudah ada artikel, jika kosong maka seed artikel awal
@@ -65,6 +101,9 @@ function ensureArticlesTable(PDO $db) {
 
     // Sinkronkan artikel editorial CPNS 2026 secara idempoten (aman di SQLite & MySQL)
     syncEditorialArticles($db);
+
+    // Bersihkan sisa angka views dummy seeder lama agar sesuai pembaca nyata (sekali jalan)
+    normalizeSeededArticleViews($db);
 }
 
 /**
@@ -132,6 +171,122 @@ function syncEditorialArticles(PDO $db): void {
         ]);
         $existingMap[$slug] = true;
     }
+}
+
+/**
+ * Menghapus angka dummy bawaan seeder lama dari tabel articles (dijalankan tepat sekali via app_migrations),
+ * dengan tetap menjaga jumlah pembaca nyata yang sudah tercatat setelah seeding.
+ */
+function normalizeSeededArticleViews(PDO $db): void {
+    static $normalized = false;
+    if ($normalized) {
+        return;
+    }
+    $normalized = true;
+
+    $migrationKey = 'remove_dummy_article_views_v1';
+    $check = $db->prepare("SELECT 1 FROM app_migrations WHERE migration_key = ? LIMIT 1");
+    $check->execute([$migrationKey]);
+    if ($check->fetchColumn()) {
+        return;
+    }
+
+    $dummyOffsets = [
+        'panduan-lengkap-strategi-lulus-skd-cpns-sistem-cat-bkn' => 1420,
+        'bedah-soal-rekrutmen-bersama-bumn-tkd-akhlak-bahasa-inggris' => 985,
+        'info-kisi-kisi-spmb-sekolah-kedinasan-pkn-stan-stis-ipdn' => 860,
+        '7-jenis-soal-psikotes-kerja-bank-perusahaan-multinasional' => 745,
+        'manajemen-waktu-100-menit-110-soal-cat-urutan-pengerjaan' => 630,
+        'cara-menghitung-skor-tkp-strategi-jawaban-bobot-5' => 910,
+        'cara-daftar-cpns-2026-sscasn-bkn-syarat-dokumen-terbaru' => 1840,
+        'jadwal-timeline-lengkap-cpns-2026-bkn-pendaftaran-sampai-nip' => 1520,
+        'daftar-formasi-cpns-2026-24-kementerian-lembaga-sscasn' => 1690,
+        'kualifikasi-pendidikan-cpns-2026-formasi-sma-smk-d3-s1' => 1410,
+        'passing-grade-skd-cpns-2026-kepmenpanrb-674-dan-target-aman' => 1360,
+        'penyebab-tms-cpns-2026-dan-cara-memilih-formasi-peluang-besar' => 1190,
+    ];
+
+    $selectStmt = $db->prepare("SELECT id, views FROM articles WHERE slug = ? LIMIT 1");
+    $updateStmt = $db->prepare("UPDATE articles SET views = ? WHERE id = ?");
+
+    foreach ($dummyOffsets as $slug => $offset) {
+        $selectStmt->execute([$slug]);
+        $row = $selectStmt->fetch(PDO::FETCH_ASSOC);
+        if ($row) {
+            $currentViews = (int)$row['views'];
+            if ($currentViews >= $offset) {
+                $updateStmt->execute([$currentViews - $offset, (int)$row['id']]);
+            }
+        }
+    }
+
+    try {
+        $db->prepare("INSERT INTO app_migrations (migration_key) VALUES (?)")->execute([$migrationKey]);
+    } catch (Throwable $e) {
+        // Abaikan bila sudah dimasukkan oleh request paralel
+    }
+}
+
+/**
+ * Mencatat pembaca unik sebuah artikel agar refresh halaman oleh orang yang sama tidak dihitung ganda.
+ */
+function recordArticleRead(PDO $db, int $articleId): bool {
+    if ($articleId <= 0 || php_sapi_name() === 'cli') {
+        return false;
+    }
+
+    $ua = (string)($_SERVER['HTTP_USER_AGENT'] ?? '');
+    if ($ua !== '' && preg_match('/bot|crawl|spider|slurp|lighthouse|headlesschrome|curl|wget|python|facebookexternalhit|whatsapp|telegrambot|preview/i', $ua)) {
+        return false;
+    }
+
+    if (!empty($_SESSION['read_articles'][$articleId])) {
+        return false;
+    }
+
+    if (!empty($_SESSION['user_id'])) {
+        $readerHash = hash('sha256', 'user|' . (int)$_SESSION['user_id']);
+    } else {
+        $ip = $_SERVER['HTTP_CF_CONNECTING_IP']
+            ?? $_SERVER['HTTP_X_FORWARDED_FOR']
+            ?? $_SERVER['REMOTE_ADDR']
+            ?? '0.0.0.0';
+        if (strpos($ip, ',') !== false) {
+            $ip = trim(explode(',', $ip)[0]);
+        }
+        $readerHash = hash('sha256', 'guest|' . $ip . '|' . substr($ua, 0, 120));
+    }
+
+    $check = $db->prepare("SELECT 1 FROM article_reads WHERE article_id = ? AND reader_hash = ? LIMIT 1");
+    $check->execute([$articleId, $readerHash]);
+    if ($check->fetchColumn()) {
+        if (isset($_SESSION)) {
+            $_SESSION['read_articles'][$articleId] = true;
+        }
+        return false;
+    }
+
+    try {
+        $tz = new DateTimeZone('Asia/Jakarta');
+        $readDate = (new DateTime('now', $tz))->format('Y-m-d');
+        $db->prepare("INSERT INTO article_reads (article_id, reader_hash, read_date) VALUES (?, ?, ?)")
+           ->execute([$articleId, $readerHash, $readDate]);
+        $db->prepare("UPDATE articles SET views = views + 1 WHERE id = ?")
+           ->execute([$articleId]);
+        if (isset($_SESSION)) {
+            $_SESSION['read_articles'][$articleId] = true;
+        }
+        return true;
+    } catch (Throwable $e) {
+        return false;
+    }
+}
+
+/**
+ * Format jumlah pembaca artikel secara seragam.
+ */
+function formatArticleReaders(int $count): string {
+    return number_format(max(0, $count)) . ' pembaca';
 }
 
 /**
@@ -211,7 +366,7 @@ function seedInitialArticles(PDO $db) {
             'cover_image' => '',
             'author_name' => 'Tim Akademik SIAP TES',
             'reading_time' => 6,
-            'views' => 1420,
+            'views' => 0,
             'is_featured' => 1,
             'is_published' => 1,
             'tags' => 'CPNS, SKD CAT BKN, Passing Grade CPNS, TWK TIU TKP, Tips Lulus CPNS',
@@ -250,7 +405,7 @@ function seedInitialArticles(PDO $db) {
             'cover_image' => '',
             'author_name' => 'Tim Redaksi SIAP TES',
             'reading_time' => 5,
-            'views' => 985,
+            'views' => 0,
             'is_featured' => 0,
             'is_published' => 1,
             'tags' => 'Rekrutmen Bersama BUMN, RBB FHCI, TKD BUMN, Core Values AKHLAK, Tes Bahasa Inggris BUMN',
@@ -289,7 +444,7 @@ function seedInitialArticles(PDO $db) {
             'cover_image' => '',
             'author_name' => 'Tim Akademik SIAP TES',
             'reading_time' => 6,
-            'views' => 860,
+            'views' => 0,
             'is_featured' => 0,
             'is_published' => 1,
             'tags' => 'Sekolah Kedinasan, PKN STAN, STIS, IPDN, TPA Kedinasan, Ikatan Dinas',
@@ -327,7 +482,7 @@ function seedInitialArticles(PDO $db) {
             'cover_image' => '',
             'author_name' => 'Tim Redaksi SIAP TES',
             'reading_time' => 5,
-            'views' => 745,
+            'views' => 0,
             'is_featured' => 0,
             'is_published' => 1,
             'tags' => 'Psikotes Kerja, ODP Bank, Management Trainee, Tes Spasial, Situational Judgement Test',
@@ -358,7 +513,7 @@ function seedInitialArticles(PDO $db) {
             'cover_image' => '',
             'author_name' => 'Tim Akademik SIAP TES',
             'reading_time' => 4,
-            'views' => 630,
+            'views' => 0,
             'is_featured' => 0,
             'is_published' => 1,
             'tags' => 'Manajemen Waktu CAT, Tips Tryout, Strategi Ujian CAT, CPNS BUMN',
@@ -385,7 +540,7 @@ function seedInitialArticles(PDO $db) {
             'cover_image' => '',
             'author_name' => 'Tim Akademik SIAP TES',
             'reading_time' => 5,
-            'views' => 910,
+            'views' => 0,
             'is_featured' => 0,
             'is_published' => 1,
             'tags' => 'Skor TKP Bobot 5, Tips TKP CPNS, Pelayanan Publik, Anti Radikalisme',

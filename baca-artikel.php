@@ -27,11 +27,8 @@ if (!$article || (!$article['is_published'] && !isAdmin())) {
     exit;
 }
 
-// Tambah tayangan (views) untuk artikel tayang & pengunjung non-bot
-$uaArticle = (string)($_SERVER['HTTP_USER_AGENT'] ?? '');
-$isBotArticle = ($uaArticle !== '' && preg_match('/bot|crawl|spider|slurp|lighthouse|headlesschrome/i', $uaArticle));
-if (!$isBotArticle && !empty($article['is_published'])) {
-    $db->prepare("UPDATE articles SET views = views + 1 WHERE id = ?")->execute([$article['id']]);
+// Catat pembaca unik untuk artikel tayang (refresh berulang atau bot tidak dihitung ganda)
+if (!empty($article['is_published']) && recordArticleRead($db, (int)$article['id'])) {
     $article['views'] = (int)$article['views'] + 1;
 }
 $GLOBALS['tracked_article_slug'] = (string)$article['slug'];
@@ -190,7 +187,7 @@ $shareText = $article['title'] . ' — ' . $currentUrl;
                 <span class="ed-dot">&middot;</span>
                 <span><?= formatTanggalIndo($article['created_at']) ?></span>
                 <span class="ed-dot">&middot;</span>
-                <span><?= number_format((int)$article['views']) ?> kali dibaca</span>
+                <span><?= formatArticleReaders((int)$article['views']) ?></span>
             </div>
 
             <?php if (!empty($article['cover_image'])): ?>
@@ -254,7 +251,7 @@ $shareText = $article['title'] . ' — ' . $currentUrl;
                         <a href="baca-artikel.php?slug=<?= urlencode($rel['slug']) ?>" class="ed-related-item">
                             <span class="ed-rel-cat"><?= htmlspecialchars($rel['category']) ?></span>
                             <strong><?= htmlspecialchars($rel['title']) ?></strong>
-                            <small><?= (int)$rel['reading_time'] ?> menit baca &middot; <?= number_format((int)$rel['views']) ?> dibaca</small>
+                            <small><?= (int)$rel['reading_time'] ?> menit baca &middot; <?= formatArticleReaders((int)$rel['views']) ?></small>
                         </a>
                     <?php endforeach; ?>
                 </div>

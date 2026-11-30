@@ -43,7 +43,7 @@ if ($selectedCategory === '' && $searchQuery === '' && !empty($articles)) {
 }
 
 // 4 artikel terpopuler untuk sidebar
-$popularArticles = $db->query("SELECT id, title, slug, category, views, reading_time, created_at FROM articles WHERE is_published = 1 ORDER BY views DESC LIMIT 4")->fetchAll();
+$popularArticles = $db->query("SELECT id, title, slug, category, views, reading_time, created_at FROM articles WHERE is_published = 1 ORDER BY views DESC, created_at DESC LIMIT 4")->fetchAll();
 
 $page_title = $selectedCategory ? "Artikel $selectedCategory" : "Artikel & Panduan Seleksi CPNS, BUMN, Kedinasan & Psikotes";
 $meta_description = "Kumpulan panduan belajar, bedah kisi-kisi, dan strategi lulus seleksi CPNS, BUMN, Sekolah Kedinasan, dan Psikotes Kerja di SIAP TES.";
@@ -135,7 +135,7 @@ require_once __DIR__ . '/includes/header.php';
                         <span class="ed-dot">&middot;</span>
                         <span><?= formatTanggalIndo($featuredArticle['created_at']) ?></span>
                         <span class="ed-dot">&middot;</span>
-                        <span><?= number_format((int)$featuredArticle['views']) ?> dibaca</span>
+                        <span><?= formatArticleReaders((int)$featuredArticle['views']) ?></span>
                     </div>
                     <a href="baca-artikel.php?slug=<?= urlencode($featuredArticle['slug']) ?>" class="ed-read-link">Baca selengkapnya →</a>
                 </div>
@@ -186,7 +186,7 @@ require_once __DIR__ . '/includes/header.php';
                                     <div class="ed-byline">
                                         <span><?= htmlspecialchars($art['author_name']) ?></span>
                                         <span class="ed-dot">&middot;</span>
-                                        <span><?= number_format((int)$art['views']) ?> dibaca</span>
+                                        <span><?= formatArticleReaders((int)$art['views']) ?></span>
                                         <?php if (isAdmin()): ?>
                                             <span class="ed-dot">&middot;</span>
                                             <a href="admin/form_artikel.php?id=<?= $art['id'] ?>" class="ed-edit-link">Edit</a>
