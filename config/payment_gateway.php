@@ -24,7 +24,7 @@ if (!defined('PRO_VIP_STRIKE_PRICE')) define('PRO_VIP_STRIKE_PRICE', 99000);
 // - 'builtin'  : Mode QRIS Dinamis Internal
 // ============================================================================
 if (!defined('GATEWAY_PROVIDER')) {
-    define('GATEWAY_PROVIDER', getenv('GATEWAY_PROVIDER') ?: 'doku');
+    define('GATEWAY_PROVIDER', getenv('GATEWAY_PROVIDER') ?: 'midtrans');
 }
 
 // --- 1. KONFIGURASI DOKU CHECKOUT (https://dashboard.doku.com) ---
@@ -229,72 +229,37 @@ function detectTransactionProvider(array $tx): string {
     }
 
     $def = strtolower(trim((string)GATEWAY_PROVIDER));
-    return in_array($def, ['doku', 'midtrans', 'mayar', 'tripay'], true) ? $def : 'doku';
+    return in_array($def, ['midtrans', 'doku', 'mayar', 'tripay'], true) ? $def : 'midtrans';
 }
 
 /**
- * Metadata kedua gateway utama (DOKU Checkout + Midtrans Snap) untuk UI pilih metode & checkout.
+ * Metadata kanal pembayaran utama (Midtrans Snap) dengan label UI simpel ramah pengguna.
  */
 function getAvailablePaymentGateways(): array {
     return [
-        'doku' => [
-            'code'        => 'doku',
-            'name'        => 'DOKU Payment Gateway',
-            'short_label' => 'DOKU',
-            'subtitle'    => 'QRIS, VA BRI / BNI / BSI / BJB / CIMB / BTN / BNC, DOKU e-Wallet, Indomaret & Alfamart',
-            'badge'       => 'AKTIVASI OTOMATIS',
-            'accent'      => '#e11d48',
-            'configured'  => isDokuConfigured(),
-            'chips'       => ['QRIS', 'VA BRI / BNI / BSI', 'VA BJB / CIMB / BTN / BNC', 'DOKU e-Wallet', 'Indomaret / Alfamart'],
-            'groups'      => [
-                [
-                    'title' => 'Virtual Account Bank (Verifikasi Detik)',
-                    'chips' => ['BRI (BRIVA)', 'BNI', 'BSI', 'CIMB Niaga', 'BNC (Neo)', 'BTN', 'BJB', 'Bank Sampoerna']
-                ],
-                [
-                    'title' => 'Dompet Digital & QRIS',
-                    'chips' => ['DOKU e-Wallet', 'QRIS (Semua Bank & E-Wallet)']
-                ],
-                [
-                    'title' => 'Gerai Retail & Lainnya',
-                    'chips' => ['Indomaret', 'Alfamart / Alfa Group', 'Akulaku']
-                ]
-            ],
-            'instructions' => [
-                'Klik tombol <b>"Bayar Sekarang via DOKU"</b> pada panel sebelah kiri.',
-                'Pilih metode pembayaran favorit Anda di halaman DOKU: <b>QRIS</b>, <b>Virtual Account (BRI, BNI, BSI, BJB, CIMB, BNC, BTN)</b>, <b>DOKU e-Wallet</b>, atau <b>Alfamart / Indomaret</b>.',
-                'Selesaikan pembayaran tepat sebesar <b>Rp 29.000</b>.',
-                '<b>Otomatis Aktif:</b> Segera setelah transaksi berstatus sukses di DOKU, akun Anda akan <b>otomatis aktif menjadi PRO VIP</b> tanpa perlu konfirmasi manual.'
-            ]
-        ],
         'midtrans' => [
             'code'        => 'midtrans',
-            'name'        => 'Midtrans Snap',
-            'short_label' => 'Midtrans',
-            'subtitle'    => 'QRIS, GoPay, ShopeePay, VA BCA / Mandiri / BRI / BNI / Permata, Indomaret & Alfamart',
-            'badge'       => 'SNAP INSTAN',
-            'accent'      => '#0284c7',
+            'name'        => 'Pembayaran Otomatis',
+            'short_label' => 'Pembayaran Online',
+            'subtitle'    => 'QRIS, GoPay, Virtual Account (Mandiri, BRI, BNI, BSI, CIMB Niaga, Permata)',
+            'badge'       => 'AKTIF OTOMATIS',
+            'accent'      => '#1b3460',
             'configured'  => isMidtransConfigured(),
-            'chips'       => ['QRIS', 'GoPay / ShopeePay', 'VA BCA / Mandiri', 'VA BRI / BNI / Permata', 'Indomaret / Alfamart'],
+            'chips'       => ['QRIS', 'GoPay', 'VA Mandiri', 'VA BRI / BNI / BSI', 'VA CIMB / Permata'],
             'groups'      => [
                 [
-                    'title' => 'Virtual Account Bank Utama',
-                    'chips' => ['BCA Virtual Account', 'Mandiri Bill', 'BRI (BRIVA)', 'BNI', 'Permata Bank', 'CIMB Niaga']
+                    'title' => 'Transfer Bank / Virtual Account',
+                    'chips' => ['Bank Mandiri', 'BRI (BRIVA)', 'BNI', 'BSI', 'CIMB Niaga', 'Permata Bank']
                 ],
                 [
-                    'title' => 'Dompet Digital & QRIS Langsung',
-                    'chips' => ['QRIS (OVO, DANA, LinkAja, m-Banking)', 'GoPay', 'ShopeePay']
-                ],
-                [
-                    'title' => 'Gerai Retail & Kartu',
-                    'chips' => ['Alfamart Group', 'Indomaret', 'Kartu Kredit / Debit Online']
+                    'title' => 'Dompet Digital & QRIS Instan',
+                    'chips' => ['QRIS (Semua Bank & E-Wallet)', 'GoPay']
                 ]
             ],
             'instructions' => [
-                'Klik tombol <b>"Bayar Sekarang via Midtrans"</b> untuk membuka jendela pembayaran Midtrans Snap.',
-                'Pilih kanal pembayaran pilihan Anda: <b>QRIS</b>, <b>GoPay</b>, <b>ShopeePay</b>, <b>VA BCA / Mandiri / BRI / BNI / Permata</b>, atau <b>Alfamart / Indomaret</b>.',
-                'Selesaikan pembayaran tepat sebesar <b>Rp 29.000</b>.',
-                '<b>Otomatis Aktif:</b> Segera setelah status pembayaran dinyatakan lunas (settlement) di Midtrans, akun Anda akan <b>otomatis aktif menjadi PRO VIP</b>.'
+                'Klik tombol <b>"Klik di Sini untuk Bayar"</b> untuk membuka jendela pembayaran.',
+                'Pilih <b>QRIS</b>, <b>GoPay</b>, atau <b>Virtual Account bank</b> lalu selesaikan tepat sebesar <b>Rp 29.000</b>.',
+                '<b>Otomatis Aktif:</b> Begitu pembayaran berhasil, akun PRO VIP Anda langsung terbuka otomatis dalam beberapa detik.'
             ]
         ]
     ];
@@ -389,20 +354,9 @@ function createFreshProVipTransaction(
         $randSuffix = strtoupper(substr(uniqid('', true), -6));
     }
 
-    $chosenProvider = strtolower(trim($provider));
-    if (!in_array($chosenProvider, ['doku', 'midtrans'], true)) {
-        $chosenProvider = (strtolower((string)GATEWAY_PROVIDER) === 'midtrans') ? 'midtrans' : 'doku';
-    }
-
-    if ($chosenProvider === 'midtrans') {
-        $invNumber = 'INV-MID-' . date('Ymd') . '-' . $randSuffix;
-        $paymentMethod = 'Midtrans Payment Gateway';
-        $notes = 'Aktivasi PRO VIP All-Access via Midtrans (QRIS / GoPay / ShopeePay / VA BCA, Mandiri, BRI, BNI / Retail)';
-    } else {
-        $invNumber = 'INV-DOKU-' . date('Ymd') . '-' . $randSuffix;
-        $paymentMethod = 'DOKU Payment Gateway';
-        $notes = 'Aktivasi PRO VIP All-Access via DOKU (VA / E-Wallet / QRIS / Retail)';
-    }
+    $invNumber = 'INV-MID-' . date('Ymd') . '-' . $randSuffix;
+    $paymentMethod = 'Pembayaran Online';
+    $notes = 'Aktivasi PRO VIP All-Access (QRIS / GoPay / Virtual Account)';
 
     $stmt = $db->prepare("
         INSERT INTO transactions (invoice_number, user_id, package_id, type, amount, payment_method, status, notes, created_at, updated_at)
@@ -427,11 +381,11 @@ function getSiteBaseUrl(): string {
 }
 
 /**
- * Saluran Pembayaran sesuai provider aktif ('doku' atau 'midtrans')
+ * Saluran Pembayaran aktif (Midtrans-only)
  */
-function getPaymentChannels(string $provider = 'doku'): array {
+function getPaymentChannels(string $provider = 'midtrans'): array {
     $gateways = getAvailablePaymentGateways();
-    $gw = $gateways[$provider] ?? $gateways['doku'];
+    $gw = $gateways['midtrans'];
 
     return [
         'QRIS' => [

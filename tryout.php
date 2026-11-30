@@ -160,7 +160,7 @@ $isUserPremium = isPremiumUser();
                     </a>
                 <?php else: ?>
                     <a href="upgrade.php?package_id=<?= $pkg['id'] ?>" class="btn btn-gold">
-                        <?= ui_icon('lock', 14) ?> Buka Akses PRO (Rp 29.000 via DOKU)
+                        <?= ui_icon('lock', 14) ?> Buka Akses PRO VIP (Rp 29.000)
                     </a>
                 <?php endif; ?>
             </div>

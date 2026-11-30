@@ -242,10 +242,10 @@ require_once __DIR__ . '/includes/header.php';
             <?php else: ?>
                 <div style="background: #fffbeb; border: 1px dashed #f59e0b; border-left: 4px solid #f59e0b; padding: 0.9rem 1.15rem; border-radius: var(--radius-sm); font-size: 0.88rem; display: flex; justify-content: space-between; align-items: center; gap: 1rem; flex-wrap: wrap;">
                     <div style="color: #92400e;">
-                        <b>🔒 Pembahasan Lengkap Khusus Member PRO VIP</b><br>
-                        <span>Buka seluruh pembahasan trik cepat dan semua paket tryout hanya dengan <b>Rp 29.000 via DOKU</b>.</span>
+                        <b class="ui-inline"><?= ui_icon('lock', 14) ?> Pembahasan Lengkap Khusus Member PRO VIP</b><br>
+                        <span>Buka seluruh pembahasan trik cepat dan semua paket tryout cukup sekali bayar <b>Rp 29.000</b>.</span>
                     </div>
-                    <a href="upgrade.php" class="btn btn-gold btn-sm">💳 Buka PRO Rp 29.000 via DOKU ➔</a>
+                    <a href="upgrade.php" class="btn btn-gold btn-sm"><?= ui_icon('credit-card', 14) ?> Buka PRO VIP (Rp 29.000) <?= ui_icon('arrow-right', 13, 'icon-arrow') ?></a>
                 </div>
             <?php endif; ?>
         </div>

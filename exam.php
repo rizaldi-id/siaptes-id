@@ -23,7 +23,7 @@ if ($action === 'start_package') {
 
         // Check Premium requirement
         if (!empty($package['is_premium']) && !isPremiumUser()) {
-            header('Location: upgrade.php?package_id=' . $package_id . '&msg=' . urlencode('Konten ini khusus Member PRO VIP. Silakan selesaikan pembayaran Rp 29.000 via DOKU terlebih dahulu untuk membuka akses penuh.'));
+            header('Location: upgrade.php?package_id=' . $package_id . '&msg=' . urlencode('Konten ini khusus Member PRO VIP. Silakan lakukan aktivasi PRO Rp 29.000 terlebih dahulu untuk membuka akses penuh.'));
             exit;
         }
 
@@ -63,7 +63,7 @@ if ($action === 'start_practice') {
 
         // Jika akun belum PRO VIP dan memilih kuota > 5 soal, arahkan ke halaman upgrade
         if ($limit > 5 && !isPremiumUser()) {
-            header('Location: upgrade.php?msg=' . urlencode('Kuota latihan di atas 5 soal khusus Member PRO VIP. Silakan upgrade Rp 29.000 via DOKU untuk membuka seluruh bank soal tanpa batas!'));
+            header('Location: upgrade.php?msg=' . urlencode('Kuota latihan di atas 5 soal khusus Member PRO VIP. Aktifkan PRO VIP Rp 29.000 untuk membuka seluruh bank soal tanpa batas!'));
             exit;
         }
 
