@@ -46,6 +46,82 @@ $relatedArticles = $stmtRel->fetchAll();
 
 $page_title = $article['title'];
 $meta_description = $article['excerpt'];
+$og_type = 'article';
+$canonical_url = 'https://siaptes.id/baca-artikel.php?slug=' . urlencode((string)$article['slug']);
+
+$publishedIso = date('c', strtotime((string)($article['created_at'] ?: 'now')));
+$modifiedIso = date('c', strtotime((string)(($article['updated_at'] ?: $article['created_at']) ?: 'now')));
+$articleJsonLd = [
+    '@context' => 'https://schema.org',
+    '@type' => 'Article',
+    'headline' => (string)$article['title'],
+    'description' => (string)$article['excerpt'],
+    'datePublished' => $publishedIso,
+    'dateModified' => $modifiedIso,
+    'articleSection' => (string)$article['category'],
+    'keywords' => (string)($article['tags'] ?? ''),
+    'author' => [
+        '@type' => 'Organization',
+        'name' => (string)($article['author_name'] ?: 'Tim Redaksi SIAP TES'),
+    ],
+    'publisher' => [
+        '@type' => 'Organization',
+        'name' => 'SIAP TES',
+        'logo' => [
+            '@type' => 'ImageObject',
+            'url' => 'https://siaptes.id/assets/img/android-chrome-512x512.png',
+        ],
+    ],
+    'mainEntityOfPage' => [
+        '@type' => 'WebPage',
+        '@id' => $canonical_url,
+    ],
+];
+$breadcrumbJsonLd = [
+    '@context' => 'https://schema.org',
+    '@type' => 'BreadcrumbList',
+    'itemListElement' => [
+        [
+            '@type' => 'ListItem',
+            'position' => 1,
+            'name' => 'Beranda',
+            'item' => 'https://siaptes.id/index.php',
+        ],
+        [
+            '@type' => 'ListItem',
+            'position' => 2,
+            'name' => 'Artikel',
+            'item' => 'https://siaptes.id/artikel.php',
+        ],
+        [
+            '@type' => 'ListItem',
+            'position' => 3,
+            'name' => (string)$article['category'],
+            'item' => 'https://siaptes.id/artikel.php?kategori=' . urlencode((string)$article['category']),
+        ],
+        [
+            '@type' => 'ListItem',
+            'position' => 4,
+            'name' => (string)$article['title'],
+            'item' => $canonical_url,
+        ],
+    ],
+];
+$encodedArticleLd = str_replace('</', '<\/', (string)json_encode($articleJsonLd, JSON_UNESCAPED_SLASHES | JSON_UNESCAPED_UNICODE));
+$encodedBreadcrumbLd = str_replace('</', '<\/', (string)json_encode($breadcrumbJsonLd, JSON_UNESCAPED_SLASHES | JSON_UNESCAPED_UNICODE));
+$extra_head_html = '<script type="application/ld+json">' . $encodedArticleLd . '</script>' . "\n"
+    . '    <script type="application/ld+json">' . $encodedBreadcrumbLd . '</script>' . "\n";
+
+$trackSlugMap = [
+    'CPNS & PPPK' => 'cpns',
+    'Rekrutmen BUMN' => 'bumn',
+    'Sekolah Kedinasan' => 'kedinasan',
+    'Psikotes & Karier' => 'psikotes',
+];
+$nextTrackSlug = $trackSlugMap[$article['category']] ?? '';
+$nextCtaHref = $nextTrackSlug !== '' ? ('jalur.php?kategori=' . urlencode($nextTrackSlug)) : 'tryout.php';
+$nextCtaLabel = $nextTrackSlug !== '' ? ('Mulai Latihan ' . strtoupper($nextTrackSlug)) : 'Mulai Simulasi CAT';
+
 require_once __DIR__ . '/includes/header.php';
 
 // Format isi artikel
@@ -155,7 +231,7 @@ $shareText = $article['title'] . ' — ' . $currentUrl;
                     <p>Latih kecepatan dan akurasi Anda melalui simulasi CAT berwaktu atau coba Tes Kemampuan &amp; Potensi gratis tanpa login.</p>
                 </div>
                 <div class="ed-next-actions">
-                    <a href="tryout.php" class="btn btn-primary btn-sm">Mulai Simulasi CAT</a>
+                    <a href="<?= htmlspecialchars($nextCtaHref) ?>" class="btn btn-primary btn-sm"><?= htmlspecialchars($nextCtaLabel) ?></a>
                     <a href="tes-potensi.php" class="btn btn-outline btn-sm">Tes Potensi Gratis</a>
                 </div>
             </div>

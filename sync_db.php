@@ -1,10 +1,12 @@
 <?php
 // sync_db.php - Tool sinkronisasi cepat database SIAP TES ke MySQL & SQLite
 require_once __DIR__ . '/config/database.php';
+require_once __DIR__ . '/includes/articles_helper.php';
 
 header('Content-Type: text/html; charset=utf-8');
 
 $db = getDB();
+ensureArticlesTable($db);
 $driver = $db->getAttribute(PDO::ATTR_DRIVER_NAME);
 
 // Hitung kapasitas bank soal di database/all_questions.json
@@ -30,6 +32,7 @@ if (isset($_POST['sync'])) {
 $qCount = (int)$db->query("SELECT COUNT(*) FROM questions")->fetchColumn();
 $cCount = (int)$db->query("SELECT COUNT(*) FROM categories")->fetchColumn();
 $pCount = (int)$db->query("SELECT COUNT(*) FROM packages")->fetchColumn();
+$artCount = (int)$db->query("SELECT COUNT(*) FROM articles WHERE is_published = 1")->fetchColumn();
 $catBreakdown = $db->query("
     SELECT c.id, c.code, c.name, c.category_group, c.passing_grade, COUNT(q.id) as total_q
     FROM categories c
@@ -77,6 +80,7 @@ $catBreakdown = $db->query("
         <li>Kategori Ujian: <b><?= $cCount ?></b></li>
         <li>Paket Tryout: <b><?= $pCount ?></b></li>
         <li>Bank Soal Terpasang: <b><?= number_format($qCount) ?> butir soal</b></li>
+        <li>Artikel Terbit (SEO): <b><?= number_format($artCount) ?> artikel</b></li>
     </ul>
 
     <form method="POST" style="margin: 1.25rem 0;">

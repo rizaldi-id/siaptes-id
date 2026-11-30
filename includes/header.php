@@ -22,9 +22,22 @@ $currentScript = basename($_SERVER['SCRIPT_NAME']);
 <html lang="id">
 <head>
     <meta charset="UTF-8">
+    <?php
+    $seoFullTitle = (isset($page_title) ? $page_title . ' - ' : '') . 'SIAP TES | Tempat Belajar dan Latihan Tes Terlengkap - siaptes.id';
+    $seoDescription = (isset($meta_description) && $meta_description !== '')
+        ? (string)$meta_description
+        : 'SIAP TES (siaptes.id) — Tempat belajar dan latihan tes terlengkap untuk pejuang CPNS, Rekrutmen Bersama BUMN, Sekolah Kedinasan, dan Psikotes Kerja.';
+    $seoOgType = !empty($og_type) ? (string)$og_type : 'website';
+    $seoScheme = (!empty($_SERVER['HTTPS']) && $_SERVER['HTTPS'] !== 'off') ? 'https' : 'http';
+    $seoHost = $_SERVER['HTTP_HOST'] ?? 'siaptes.id';
+    $seoPath = strtok((string)($_SERVER['REQUEST_URI'] ?? '/'), '?') ?: '/';
+    $seoCanonical = !empty($canonical_url) ? (string)$canonical_url : ($seoScheme . '://' . $seoHost . $seoPath);
+    $seoOgImage = !empty($og_image) ? (string)$og_image : 'https://siaptes.id/assets/img/android-chrome-512x512.png';
+    ?>
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
-    <title><?= isset($page_title) ? htmlspecialchars($page_title) . ' - ' : '' ?>SIAP TES | Tempat Belajar dan Latihan Tes Terlengkap - siaptes.id</title>
-    <meta name="description" content="<?= isset($meta_description) && $meta_description !== '' ? htmlspecialchars($meta_description) : 'SIAP TES (siaptes.id) — Tempat belajar dan latihan tes terlengkap untuk pejuang CPNS, Rekrutmen Bersama BUMN, Sekolah Kedinasan, dan Psikotes Kerja.' ?>">
+    <title><?= htmlspecialchars($seoFullTitle) ?></title>
+    <meta name="description" content="<?= htmlspecialchars($seoDescription) ?>">
+    <link rel="canonical" href="<?= htmlspecialchars($seoCanonical) ?>">
     <?php $logoVer = @filemtime(__DIR__ . '/../assets/img/favicon.svg') ?: '20261120'; ?>
     <!-- Browser Toolbar / Tab Favicon & App Icons -->
     <link rel="icon" type="image/svg+xml" href="<?= $root_url ?>/assets/img/favicon.svg?v=<?= $logoVer ?>">
@@ -34,13 +47,22 @@ $currentScript = basename($_SERVER['SCRIPT_NAME']);
     <link rel="apple-touch-icon" sizes="180x180" href="<?= $root_url ?>/assets/img/apple-touch-icon.png?v=<?= $logoVer ?>">
     <link rel="manifest" href="<?= $root_url ?>/site.webmanifest">
     <meta name="theme-color" content="#2d4f8e">
-    <meta property="og:image" content="https://siaptes.id/assets/img/android-chrome-512x512.png">
+    <meta property="og:type" content="<?= htmlspecialchars($seoOgType) ?>">
+    <meta property="og:site_name" content="SIAP TES">
+    <meta property="og:title" content="<?= htmlspecialchars($seoFullTitle) ?>">
+    <meta property="og:description" content="<?= htmlspecialchars($seoDescription) ?>">
+    <meta property="og:url" content="<?= htmlspecialchars($seoCanonical) ?>">
+    <meta property="og:image" content="<?= htmlspecialchars($seoOgImage) ?>">
+    <meta name="twitter:card" content="summary_large_image">
+    <meta name="twitter:title" content="<?= htmlspecialchars($seoFullTitle) ?>">
+    <meta name="twitter:description" content="<?= htmlspecialchars($seoDescription) ?>">
     <!-- Google Font: Plus Jakarta Sans for Modern Indonesian EdTech Typography -->
     <link rel="preconnect" href="https://fonts.googleapis.com">
     <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
     <link href="https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@400;500;600;700;800&display=swap" rel="stylesheet">
     <?php $cssVer = @filemtime(__DIR__ . '/../assets/css/style.css') ?: '20261120'; ?>
     <link rel="stylesheet" href="<?= $root_url ?>/assets/css/style.css?v=<?= $cssVer ?>">
+    <?php if (!empty($extra_head_html)) echo $extra_head_html; ?>
 </head>
 <body>
 

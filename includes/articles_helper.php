@@ -62,6 +62,76 @@ function ensureArticlesTable(PDO $db) {
     if ($count === 0) {
         seedInitialArticles($db);
     }
+
+    // Sinkronkan artikel editorial CPNS 2026 secara idempoten (aman di SQLite & MySQL)
+    syncEditorialArticles($db);
+}
+
+/**
+ * Menambahkan artikel panduan terbaru (mis. CPNS 2026) yang slug-nya belum ada di database.
+ * Tidak menimpa artikel yang sudah diubah secara manual oleh admin.
+ */
+function syncEditorialArticles(PDO $db): void {
+    static $synced = false;
+    if ($synced) {
+        return;
+    }
+    $synced = true;
+
+    $cpnsFile = __DIR__ . '/articles_cpns2026.php';
+    if (!file_exists($cpnsFile)) {
+        return;
+    }
+    require_once $cpnsFile;
+    if (!function_exists('getCpns2026Articles')) {
+        return;
+    }
+
+    $editorial = getCpns2026Articles();
+    if (empty($editorial)) {
+        return;
+    }
+
+    $slugs = array_values(array_filter(array_map(static function (array $item): string {
+        return (string)($item['slug'] ?? '');
+    }, $editorial)));
+    if (empty($slugs)) {
+        return;
+    }
+
+    $placeholders = implode(',', array_fill(0, count($slugs), '?'));
+    $existingStmt = $db->prepare("SELECT slug FROM articles WHERE slug IN ($placeholders)");
+    $existingStmt->execute($slugs);
+    $existingMap = array_flip($existingStmt->fetchAll(PDO::FETCH_COLUMN));
+
+    $insertStmt = $db->prepare("
+        INSERT INTO articles (title, slug, category, excerpt, content, cover_image, author_name, reading_time, views, is_featured, is_published, tags, created_at, updated_at)
+        VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
+    ");
+
+    foreach ($editorial as $a) {
+        $slug = (string)($a['slug'] ?? '');
+        if ($slug === '' || isset($existingMap[$slug])) {
+            continue;
+        }
+        $insertStmt->execute([
+            $a['title'],
+            $slug,
+            $a['category'],
+            $a['excerpt'],
+            trim((string)$a['content']),
+            $a['cover_image'] ?? '',
+            $a['author_name'] ?? 'Tim Redaksi SIAP TES',
+            (int)($a['reading_time'] ?? 5),
+            (int)($a['views'] ?? 0),
+            (int)($a['is_featured'] ?? 0),
+            (int)($a['is_published'] ?? 1),
+            $a['tags'] ?? '',
+            $a['created_at'],
+            $a['created_at'],
+        ]);
+        $existingMap[$slug] = true;
+    }
 }
 
 /**

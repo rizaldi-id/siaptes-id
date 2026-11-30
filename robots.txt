@@ -1,0 +1,8 @@
+User-agent: *
+Allow: /
+
+Disallow: /admin/
+Disallow: /config/
+Disallow: /database/
+
+Sitemap: https://siaptes.id/sitemap.php
