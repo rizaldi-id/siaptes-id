@@ -23,7 +23,7 @@ $latestArticles = $db->query("
     SELECT id, title, slug, category, excerpt, author_name, reading_time, views, created_at
     FROM articles
     WHERE is_published = 1
-    ORDER BY is_featured DESC, created_at DESC, id DESC
+    ORDER BY created_at DESC, id DESC
     LIMIT 3
 ")->fetchAll(PDO::FETCH_ASSOC);
 $articleCats = getArticleCategories();

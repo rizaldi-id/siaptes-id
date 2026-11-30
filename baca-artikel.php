@@ -27,7 +27,7 @@ if (!$article || (!$article['is_published'] && !isAdmin())) {
     exit;
 }
 
-// Catat pembaca unik untuk artikel tayang (refresh berulang atau bot tidak dihitung ganda)
+// Catat setiap pembacaan artikel tayang oleh pengunjung non-bot (termasuk refresh halaman)
 if (!empty($article['is_published']) && recordArticleRead($db, (int)$article['id'])) {
     $article['views'] = (int)$article['views'] + 1;
 }
@@ -187,7 +187,7 @@ $shareText = $article['title'] . ' — ' . $currentUrl;
                 <span class="ed-dot">&middot;</span>
                 <span><?= formatTanggalIndo($article['created_at']) ?></span>
                 <span class="ed-dot">&middot;</span>
-                <span><?= formatArticleReaders((int)$article['views']) ?></span>
+                <span><?= number_format((int)$article['views']) ?> kali dibaca</span>
             </div>
 
             <?php if (!empty($article['cover_image'])): ?>
@@ -251,7 +251,7 @@ $shareText = $article['title'] . ' — ' . $currentUrl;
                         <a href="baca-artikel.php?slug=<?= urlencode($rel['slug']) ?>" class="ed-related-item">
                             <span class="ed-rel-cat"><?= htmlspecialchars($rel['category']) ?></span>
                             <strong><?= htmlspecialchars($rel['title']) ?></strong>
-                            <small><?= (int)$rel['reading_time'] ?> menit baca &middot; <?= formatArticleReaders((int)$rel['views']) ?></small>
+                            <small><?= (int)$rel['reading_time'] ?> menit baca &middot; <?= number_format((int)$rel['views']) ?> dibaca</small>
                         </a>
                     <?php endforeach; ?>
                 </div>

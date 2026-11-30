@@ -11,6 +11,18 @@ $categories = getArticleCategories();
 $selectedCategory = isset($_GET['kategori']) ? trim($_GET['kategori']) : '';
 $searchQuery = isset($_GET['q']) ? trim($_GET['q']) : '';
 
+$sortOptions = [
+    'terbaru' => ['label' => 'Terbaru', 'heading' => 'Artikel Terbaru', 'sql' => 'created_at DESC, id DESC'],
+    'populer' => ['label' => 'Terpopuler (Banyak Dibaca)', 'heading' => 'Artikel Terpopuler', 'sql' => 'views DESC, created_at DESC, id DESC'],
+    'terlama' => ['label' => 'Terlama', 'heading' => 'Artikel Terlama', 'sql' => 'created_at ASC, id ASC'],
+    'singkat' => ['label' => 'Bacaan Tersingkat', 'heading' => 'Bacaan Tersingkat', 'sql' => 'reading_time ASC, created_at DESC, id DESC'],
+];
+$selectedSort = isset($_GET['sort']) ? strtolower(trim((string)$_GET['sort'])) : 'terbaru';
+if (!isset($sortOptions[$selectedSort])) {
+    $selectedSort = 'terbaru';
+}
+$orderSql = $sortOptions[$selectedSort]['sql'];
+
 // Build query
 $where = ["is_published = 1"];
 $params = [];
@@ -30,20 +42,23 @@ if ($searchQuery !== '') {
 }
 
 $whereSql = implode(' AND ', $where);
-$stmt = $db->prepare("SELECT * FROM articles WHERE $whereSql ORDER BY is_featured DESC, created_at DESC, id DESC");
+$stmt = $db->prepare("SELECT * FROM articles WHERE $whereSql ORDER BY $orderSql");
 $stmt->execute($params);
 $articles = $stmt->fetchAll();
 
-// Pisahkan artikel utama (featured) saat tampilan awal tanpa filter
+// Pisahkan artikel utama (featured) hanya pada tampilan awal urut terbaru tanpa filter
 $featuredArticle = null;
 $feedArticles = $articles;
-if ($selectedCategory === '' && $searchQuery === '' && !empty($articles)) {
+if ($selectedCategory === '' && $searchQuery === '' && $selectedSort === 'terbaru' && !empty($articles)) {
     $featuredArticle = $articles[0];
     $feedArticles = array_slice($articles, 1);
 }
 
 // 4 artikel terpopuler untuk sidebar
 $popularArticles = $db->query("SELECT id, title, slug, category, views, reading_time, created_at FROM articles WHERE is_published = 1 ORDER BY views DESC, created_at DESC LIMIT 4")->fetchAll();
+
+$sortQuerySuffix = ($selectedSort !== 'terbaru') ? ('&sort=' . urlencode($selectedSort)) : '';
+$sortQueryOnly = ($selectedSort !== 'terbaru') ? ('?sort=' . urlencode($selectedSort)) : '';
 
 $page_title = $selectedCategory ? "Artikel $selectedCategory" : "Artikel & Panduan Seleksi CPNS, BUMN, Kedinasan & Psikotes";
 $meta_description = "Kumpulan panduan belajar, bedah kisi-kisi, dan strategi lulus seleksi CPNS, BUMN, Sekolah Kedinasan, dan Psikotes Kerja di SIAP TES.";
@@ -62,6 +77,9 @@ require_once __DIR__ . '/includes/header.php';
         <?php if ($selectedCategory !== ''): ?>
             <input type="hidden" name="kategori" value="<?= htmlspecialchars($selectedCategory) ?>">
         <?php endif; ?>
+        <?php if ($selectedSort !== 'terbaru'): ?>
+            <input type="hidden" name="sort" value="<?= htmlspecialchars($selectedSort) ?>">
+        <?php endif; ?>
         <input
             type="search"
             name="q"
@@ -71,29 +89,48 @@ require_once __DIR__ . '/includes/header.php';
             class="ed-search-input"
         >
         <button type="submit" class="btn btn-primary btn-sm">Cari</button>
-        <?php if ($searchQuery !== '' || $selectedCategory !== ''): ?>
+        <?php if ($searchQuery !== '' || $selectedCategory !== '' || $selectedSort !== 'terbaru'): ?>
             <a href="artikel.php" class="btn btn-outline btn-sm">Reset</a>
         <?php endif; ?>
     </form>
 </header>
 
-<!-- Bar Kategori Minimalis -->
+<!-- Bar Kategori Minimalis & Kontrol Sort -->
 <div class="ed-filter-bar">
     <nav class="ed-cat-nav" aria-label="Filter kategori artikel">
-        <a href="artikel.php" class="ed-cat-pill <?= $selectedCategory === '' ? 'active' : '' ?>">Semua Topik</a>
+        <a href="artikel.php<?= htmlspecialchars($sortQueryOnly) ?>" class="ed-cat-pill <?= $selectedCategory === '' ? 'active' : '' ?>">Semua Topik</a>
         <?php foreach ($categories as $catKey => $catMeta): ?>
-            <a href="artikel.php?kategori=<?= urlencode($catKey) ?>" class="ed-cat-pill <?= $selectedCategory === $catKey ? 'active' : '' ?>">
+            <a href="artikel.php?kategori=<?= urlencode($catKey) ?><?= htmlspecialchars($sortQuerySuffix) ?>" class="ed-cat-pill <?= $selectedCategory === $catKey ? 'active' : '' ?>">
                 <?= htmlspecialchars($catKey) ?>
             </a>
         <?php endforeach; ?>
     </nav>
 
-    <?php if (isAdmin()): ?>
-        <div class="ed-admin-actions">
-            <a href="admin/form_artikel.php" class="btn btn-primary btn-sm">+ Tulis Artikel</a>
-            <a href="admin/artikel.php" class="btn btn-outline btn-sm">Kelola</a>
-        </div>
-    <?php endif; ?>
+    <div class="ed-filter-tools">
+        <form action="artikel.php" method="GET" class="ed-sort-form">
+            <?php if ($selectedCategory !== ''): ?>
+                <input type="hidden" name="kategori" value="<?= htmlspecialchars($selectedCategory) ?>">
+            <?php endif; ?>
+            <?php if ($searchQuery !== ''): ?>
+                <input type="hidden" name="q" value="<?= htmlspecialchars($searchQuery) ?>">
+            <?php endif; ?>
+            <label for="articleSortSelect">Urutkan:</label>
+            <select id="articleSortSelect" name="sort" class="ed-sort-select" onchange="this.form.submit()">
+                <?php foreach ($sortOptions as $sortKey => $sortCfg): ?>
+                    <option value="<?= htmlspecialchars($sortKey) ?>" <?= $selectedSort === $sortKey ? 'selected' : '' ?>>
+                        <?= htmlspecialchars($sortCfg['label']) ?>
+                    </option>
+                <?php endforeach; ?>
+            </select>
+        </form>
+
+        <?php if (isAdmin()): ?>
+            <div class="ed-admin-actions">
+                <a href="admin/form_artikel.php" class="btn btn-primary btn-sm">+ Tulis Artikel</a>
+                <a href="admin/artikel.php" class="btn btn-outline btn-sm">Kelola</a>
+            </div>
+        <?php endif; ?>
+    </div>
 </div>
 
 <?php if (empty($articles)): ?>
@@ -135,7 +172,7 @@ require_once __DIR__ . '/includes/header.php';
                         <span class="ed-dot">&middot;</span>
                         <span><?= formatTanggalIndo($featuredArticle['created_at']) ?></span>
                         <span class="ed-dot">&middot;</span>
-                        <span><?= formatArticleReaders((int)$featuredArticle['views']) ?></span>
+                        <span><?= number_format((int)$featuredArticle['views']) ?> dibaca</span>
                     </div>
                     <a href="baca-artikel.php?slug=<?= urlencode($featuredArticle['slug']) ?>" class="ed-read-link">Baca selengkapnya →</a>
                 </div>
@@ -153,7 +190,7 @@ require_once __DIR__ . '/includes/header.php';
                     <?php elseif ($searchQuery !== ''): ?>
                         Hasil pencarian: "<?= htmlspecialchars($searchQuery) ?>"
                     <?php else: ?>
-                        Artikel Terbaru
+                        <?= htmlspecialchars($sortOptions[$selectedSort]['heading']) ?>
                     <?php endif; ?>
                 </h2>
                 <span class="ed-count"><?= count($articles) ?> artikel</span>
@@ -186,7 +223,9 @@ require_once __DIR__ . '/includes/header.php';
                                     <div class="ed-byline">
                                         <span><?= htmlspecialchars($art['author_name']) ?></span>
                                         <span class="ed-dot">&middot;</span>
-                                        <span><?= formatArticleReaders((int)$art['views']) ?></span>
+                                        <span><?= formatTanggalIndo($art['created_at']) ?></span>
+                                        <span class="ed-dot">&middot;</span>
+                                        <span><?= number_format((int)$art['views']) ?> dibaca</span>
                                         <?php if (isAdmin()): ?>
                                             <span class="ed-dot">&middot;</span>
                                             <a href="admin/form_artikel.php?id=<?= $art['id'] ?>" class="ed-edit-link">Edit</a>

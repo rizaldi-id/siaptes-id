@@ -94,7 +94,7 @@ $artStmt = $db->prepare("
     SELECT id, title, slug, category, excerpt, author_name, reading_time, views, is_featured, created_at
     FROM articles
     WHERE is_published = 1 AND category IN ($artPlaceholders)
-    ORDER BY is_featured DESC, created_at DESC, id DESC
+    ORDER BY created_at DESC, id DESC
     LIMIT 18
 ");
 $artStmt->execute($artCats);
@@ -107,6 +107,10 @@ usort($trackArticles, static function (array $a, array $b) use ($artCats): int {
     $posB = ($posB === false) ? 99 : $posB;
     if ($posA !== $posB) {
         return $posA <=> $posB;
+    }
+    $tsCmp = strtotime((string)$b['created_at']) <=> strtotime((string)$a['created_at']);
+    if ($tsCmp !== 0) {
+        return $tsCmp;
     }
     return ((int)$b['id']) <=> ((int)$a['id']);
 });
@@ -432,12 +436,25 @@ require_once __DIR__ . '/includes/header.php';
                             <p style="margin: 0; color: var(--core-text-muted);">Belum ada artikel khusus pada kategori ini. Kunjungi <a href="artikel.php">halaman seluruh artikel</a>.</p>
                         </div>
                     <?php else: ?>
-                        <div class="pjk-article-list">
+                        <div class="pjk-art-sort-bar">
+                            <span>Menampilkan <?= count($trackArticles) ?> artikel relevan</span>
+                            <div class="ed-sort-form">
+                                <label for="hubArticleSortSelect">Urutkan:</label>
+                                <select id="hubArticleSortSelect" class="ed-sort-select" onchange="sortHubArticles()">
+                                    <option value="terbaru" selected>Terbaru</option>
+                                    <option value="populer">Terpopuler (Banyak Dibaca)</option>
+                                    <option value="terlama">Terlama</option>
+                                    <option value="singkat">Bacaan Tersingkat</option>
+                                </select>
+                            </div>
+                        </div>
+                        <div class="pjk-article-list" id="hubArticleList">
                             <?php foreach ($trackArticles as $art):
                                 $cMeta = $artMetaAll[$art['category']] ?? ['badge_class' => 'badge-navy', 'color' => '#2d4f8e'];
                                 $searchStr = strtolower($art['title'] . ' ' . $art['excerpt'] . ' ' . $art['category']);
+                                $createdTs = (int)(strtotime((string)$art['created_at']) ?: 0);
                             ?>
-                                <article class="card pjk-art-row hub-filter-item" style="border-left: 4px solid <?= htmlspecialchars($cMeta['color']) ?>;" data-tab-group="artikel" data-search-text="<?= htmlspecialchars($searchStr) ?>">
+                                <article class="card pjk-art-row hub-filter-item" style="border-left: 4px solid <?= htmlspecialchars($cMeta['color']) ?>;" data-tab-group="artikel" data-search-text="<?= htmlspecialchars($searchStr) ?>" data-created-ts="<?= $createdTs ?>" data-views="<?= (int)$art['views'] ?>" data-read-time="<?= (int)$art['reading_time'] ?>">
                                     <div class="pjk-art-meta">
                                         <span class="badge <?= htmlspecialchars($cMeta['badge_class']) ?>"><?= htmlspecialchars($art['category']) ?></span>
                                         <span class="ui-inline"><?= ui_icon('clock', 12) ?> <?= (int)$art['reading_time'] ?> menit baca</span>
@@ -450,7 +467,7 @@ require_once __DIR__ . '/includes/header.php';
                                     </h3>
                                     <p><?= htmlspecialchars(mb_strimwidth($art['excerpt'], 0, 185, '...')) ?></p>
                                     <div class="pjk-art-foot">
-                                        <span><?= number_format((int)$art['views']) ?> pembaca</span>
+                                        <span><?= number_format((int)$art['views']) ?> kali dibaca</span>
                                         <a href="baca-artikel.php?slug=<?= urlencode($art['slug']) ?>" class="ui-inline pjk-art-read">
                                             Baca Panduan <?= ui_icon('arrow-right', 13, 'icon-arrow') ?>
                                         </a>
@@ -647,6 +664,38 @@ function clearHubSearch() {
 function escapeHubHtml(str) {
     return str.replace(/[&<>"']/g, function (m) {
         return ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' })[m];
+    });
+}
+
+function sortHubArticles() {
+    const list = document.getElementById('hubArticleList');
+    const sel = document.getElementById('hubArticleSortSelect');
+    if (!list || !sel) {
+        return;
+    }
+    const mode = sel.value || 'terbaru';
+    const items = Array.prototype.slice.call(list.querySelectorAll('.pjk-art-row'));
+    items.sort(function (a, b) {
+        const tsA = parseInt(a.getAttribute('data-created-ts') || '0', 10);
+        const tsB = parseInt(b.getAttribute('data-created-ts') || '0', 10);
+        const vA = parseInt(a.getAttribute('data-views') || '0', 10);
+        const vB = parseInt(b.getAttribute('data-views') || '0', 10);
+        const rtA = parseInt(a.getAttribute('data-read-time') || '0', 10);
+        const rtB = parseInt(b.getAttribute('data-read-time') || '0', 10);
+
+        if (mode === 'populer') {
+            return (vB - vA) || (tsB - tsA);
+        }
+        if (mode === 'terlama') {
+            return (tsA - tsB);
+        }
+        if (mode === 'singkat') {
+            return (rtA - rtB) || (tsB - tsA);
+        }
+        return (tsB - tsA);
+    });
+    items.forEach(function (node) {
+        list.appendChild(node);
     });
 }
 
