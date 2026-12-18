@@ -22,21 +22,21 @@ if (!function_exists('getSelectionTracks')) {
                 'icon' => 'track-cpns',
                 'tone' => 'navy',
                 'accent' => '#2563eb',
-                'badge_label' => 'Standar CAT BKN',
-                'passing_summary' => 'Passing Grade SKD: TWK ≥ 65 • TIU ≥ 80 • TKP ≥ 166 (110 Soal / 100 Menit)',
+                'badge_label' => 'Standar KepmenPAN-RB 674/2026',
+                'passing_summary' => 'Passing Grade SKD 2026: TWK ≥ 65 • TIU ≥ 80 • TKP ≥ 166 (110 Soal HOTS / 100 Menit)',
                 'package_groups' => ['cpns', 'all'],
                 'bank_groups' => ['cpns'],
                 'article_categories' => ['CPNS & PPPK', 'Tips & Trik CAT'],
                 'bank_category_notes' => [
-                    'TWK' => 'Wawasan Kebangsaan • Pilar Negara & Integritas',
-                    'TIU' => 'Intelegensia Umum • Verbal, Numerik & Figural',
-                    'TKP' => 'Karakteristik Pribadi • Skala Nilai 1–5',
+                    'TWK' => 'Nasionalisme, Integritas, Bela Negara, Empat Konsensus & Bahasa Indonesia',
+                    'TIU' => 'Silogisme, Penalaran Induktif, Analitis, Numerik & Figural (Matriks)',
+                    'TKP' => 'Pelayanan Publik, Jejaring, Sosbud, Adaptasi TIK Etis, Profesionalisme & Anti-Radikalisme',
                 ],
                 'quick_links' => [
-                    ['label' => 'Simulasi Tryout CAT SKD CPNS', 'url' => 'jalur.php?kategori=cpns&tab=tryout'],
-                    ['label' => 'Latihan Bank Soal TIU Numerik & Figural', 'url' => 'jalur.php?kategori=cpns&tab=bank&q=TIU'],
-                    ['label' => 'Latihan Bank Soal TWK Nasionalisme', 'url' => 'jalur.php?kategori=cpns&tab=bank&q=TWK'],
-                    ['label' => 'Latihan Bank Soal TKP Pelayanan Publik', 'url' => 'jalur.php?kategori=cpns&tab=bank&q=TKP'],
+                    ['label' => 'Simulasi Tryout CAT SKD CPNS 2026', 'url' => 'jalur.php?kategori=cpns&tab=tryout'],
+                    ['label' => 'Latihan TIU Verbal, Numerik & Figural Matriks', 'url' => 'jalur.php?kategori=cpns&tab=bank&q=TIU'],
+                    ['label' => 'Latihan TWK HOTS & Literasi Bahasa Indonesia', 'url' => 'jalur.php?kategori=cpns&tab=bank&q=TWK'],
+                    ['label' => 'Latihan TKP Realistis & Adaptasi TIK Etis', 'url' => 'jalur.php?kategori=cpns&tab=bank&q=TKP'],
                     ['label' => 'Panduan Nilai Ambang Batas SKD Terbaru', 'url' => 'jalur.php?kategori=cpns&tab=artikel'],
                 ],
                 'keywords' => ['cpns', 'pppk', 'asn', 'bkn', 'skd', 'skb', 'twk', 'tiu', 'tkp', 'sscasn', 'pancasila', 'uud', 'figural', 'silogisme', 'pns'],
@@ -87,9 +87,9 @@ if (!function_exists('getSelectionTracks')) {
                 'article_categories' => ['Sekolah Kedinasan', 'CPNS & PPPK', 'Tips & Trik CAT'],
                 'bank_category_notes' => [
                     'KEDINASAN_TPA' => 'Subtes Utama • Aljabar, Geometri, Statistika & Analisis Data',
-                    'TIU' => 'SKD Kedinasan • Penalaran Numerik, Verbal & Figural',
-                    'TWK' => 'SKD Kedinasan • Wawasan Kebangsaan & Konstitusi',
-                    'TKP' => 'SKD Kedinasan • Karakteristik Pelayanan Publik',
+                    'TIU' => 'SKD Kedinasan • Penalaran Induktif, Analitis, Numerik & Figural',
+                    'TWK' => 'SKD Kedinasan • Empat Konsensus, Bela Negara & Bahasa Indonesia',
+                    'TKP' => 'SKD Kedinasan • Pelayanan Publik, TIK Etis & Anti-Radikalisme',
                 ],
                 'quick_links' => [
                     ['label' => 'Tryout Masuk Sekolah Kedinasan', 'url' => 'jalur.php?kategori=kedinasan&tab=tryout'],
@@ -156,7 +156,7 @@ if (!function_exists('getTrackQuestionCounts')) {
             $stmt = $db->query("
                 SELECT c.category_group, COUNT(q.id) AS total_q
                 FROM categories c
-                LEFT JOIN questions q ON q.category_id = c.id
+                LEFT JOIN questions q ON q.category_id = c.id AND COALESCE(q.is_active, 1) = 1
                 GROUP BY c.category_group
             ");
             foreach ($stmt->fetchAll(PDO::FETCH_ASSOC) as $row) {

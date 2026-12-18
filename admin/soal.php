@@ -2,6 +2,7 @@
 // admin/soal.php
 require_once __DIR__ . '/../includes/auth.php';
 require_once __DIR__ . '/../config/database.php';
+require_once __DIR__ . '/../includes/cpns2026_kisi.php';
 
 requireAdmin();
 $db = getDB();
@@ -14,21 +15,31 @@ if (isset($_GET['delete'])) {
     exit;
 }
 
-// Filter Category, Search & Pagination (efisien untuk 7.000+ bank soal)
+// Filter Category, Status, Search & Pagination
 $filter_cat = isset($_GET['category']) ? intval($_GET['category']) : 0;
+$filter_status = $_GET['status'] ?? 'active';
+if (!in_array($filter_status, ['active', 'archived', 'all'], true)) {
+    $filter_status = 'active';
+}
 $search_q = isset($_GET['q']) ? trim((string)$_GET['q']) : '';
 $perPage = 50;
 $page = max(1, intval($_GET['page'] ?? 1));
 
 $whereParts = [];
 $params = [];
+if ($filter_status === 'active') {
+    $whereParts[] = "COALESCE(q.is_active, 1) = 1";
+} elseif ($filter_status === 'archived') {
+    $whereParts[] = "COALESCE(q.is_active, 1) = 0";
+}
 if ($filter_cat > 0) {
     $whereParts[] = "q.category_id = ?";
     $params[] = $filter_cat;
 }
 if ($search_q !== '') {
-    $whereParts[] = "(q.question_text LIKE ? OR q.option_a LIKE ? OR q.option_b LIKE ?)";
+    $whereParts[] = "(q.question_text LIKE ? OR q.option_a LIKE ? OR q.option_b LIKE ? OR q.subtopic LIKE ?)";
     $like = '%' . $search_q . '%';
+    $params[] = $like;
     $params[] = $like;
     $params[] = $like;
     $params[] = $like;
@@ -59,7 +70,7 @@ $questions = $dataStmt->fetchAll();
 $categories = $db->query("
     SELECT c.*, COUNT(q.id) as q_cnt
     FROM categories c
-    LEFT JOIN questions q ON q.category_id = c.id
+    LEFT JOIN questions q ON q.category_id = c.id AND COALESCE(q.is_active, 1) = 1
     GROUP BY c.id
     ORDER BY c.id ASC
 ")->fetchAll();
@@ -95,10 +106,16 @@ require_once __DIR__ . '/../includes/header.php';
             <?php endforeach; ?>
         </select>
 
-        <input type="text" name="q" value="<?= htmlspecialchars($search_q) ?>" class="form-control" placeholder="Cari kata kunci soal..." style="flex: 1; min-width: 200px;">
+        <select name="status" class="form-control" style="width: auto; min-width: 155px;" onchange="this.form.submit()">
+            <option value="active" <?= $filter_status === 'active' ? 'selected' : '' ?>>Soal Aktif</option>
+            <option value="archived" <?= $filter_status === 'archived' ? 'selected' : '' ?>>Arsip Soal Lama</option>
+            <option value="all" <?= $filter_status === 'all' ? 'selected' : '' ?>>Semua Status</option>
+        </select>
+
+        <input type="text" name="q" value="<?= htmlspecialchars($search_q) ?>" class="form-control" placeholder="Cari kata kunci atau sub-materi..." style="flex: 1; min-width: 200px;">
         <button type="submit" class="btn btn-primary btn-sm">🔍 Cari</button>
 
-        <?php if ($filter_cat > 0 || $search_q !== ''): ?>
+        <?php if ($filter_cat > 0 || $search_q !== '' || $filter_status !== 'active'): ?>
             <a href="soal.php" class="btn btn-secondary btn-sm">Reset</a>
         <?php endif; ?>
     </form>
@@ -130,14 +147,26 @@ require_once __DIR__ . '/../includes/header.php';
                     ?>
                         <tr>
                             <td><?= $offset + $i + 1 ?></td>
-                            <td><span class="badge badge-<?= strtolower($q['cat_code']) ?>"><?= htmlspecialchars($q['cat_code']) ?></span></td>
+                            <td>
+                                <span class="badge badge-<?= strtolower($q['cat_code']) ?>"><?= htmlspecialchars($q['cat_code']) ?></span>
+                                <?php if (!empty($q['difficulty'])):
+                                    $dMeta = getDifficultyMeta((string)$q['difficulty']);
+                                ?>
+                                    <div style="margin-top: 0.25rem;">
+                                        <span class="badge <?= htmlspecialchars($dMeta['badge_class']) ?>" style="font-size: 0.65rem;"><?= htmlspecialchars($dMeta['short']) ?></span>
+                                    </div>
+                                <?php endif; ?>
+                            </td>
                             <td>
                                 <div style="font-size: 0.92rem; font-weight: 600; margin-bottom: 0.25rem; color: var(--core-text);">
-                                    <?= htmlspecialchars(mb_strimwidth($q['question_text'], 0, 115, '...')) ?>
+                                    <?= htmlspecialchars(mb_strimwidth(stripFiguralMarkupForPreview((string)$q['question_text']), 0, 115, '...')) ?>
                                 </div>
                                 <div style="font-size: 0.78rem; color: var(--core-text-muted);">
-                                    A: <?= htmlspecialchars(mb_strimwidth((string)$q['option_a'], 0, 34, '...')) ?> |
-                                    B: <?= htmlspecialchars(mb_strimwidth((string)$q['option_b'], 0, 34, '...')) ?>
+                                    <?php if (!empty($q['subtopic'])): ?>
+                                        <span class="badge badge-subtopic" style="font-size: 0.68rem; margin-right: 4px;"><?= htmlspecialchars(getCpns2026SubtopicLabel((string)$q['subtopic'], true)) ?></span>
+                                    <?php endif; ?>
+                                    A: <?= htmlspecialchars(mb_strimwidth(stripFiguralMarkupForPreview((string)$q['option_a']), 0, 34, '...')) ?> |
+                                    B: <?= htmlspecialchars(mb_strimwidth(stripFiguralMarkupForPreview((string)$q['option_b']), 0, 34, '...')) ?>
                                 </div>
                             </td>
                             <td>
@@ -164,7 +193,7 @@ require_once __DIR__ . '/../includes/header.php';
     </div>
 
     <?php if ($totalPages > 1):
-        $baseParams = ['category' => $filter_cat];
+        $baseParams = ['category' => $filter_cat, 'status' => $filter_status];
         if ($search_q !== '') $baseParams['q'] = $search_q;
     ?>
         <div style="display: flex; justify-content: space-between; align-items: center; flex-wrap: wrap; gap: 0.75rem; margin-top: 1.25rem; padding-top: 1rem; border-top: 1px solid var(--core-border-light);">

@@ -3,6 +3,7 @@
 require_once __DIR__ . '/includes/auth.php';
 require_once __DIR__ . '/config/database.php';
 require_once __DIR__ . '/includes/tryout_blueprint.php';
+require_once __DIR__ . '/includes/cpns2026_kisi.php';
 
 requireLogin();
 $db = getDB();
@@ -79,12 +80,56 @@ if ($action === 'start_practice') {
         $stmt->execute([$user['id'], $now]);
         $attempt_id = $db->lastInsertId();
 
-        // Pilih soal acak dari seluruh bank soal kategori menggunakan CSPRNG Fisher-Yates
+        // Pilih soal acak dari seluruh bank soal aktif kategori menggunakan CSPRNG Fisher-Yates
         $safeLimit = max(1, intval($limit));
-        $qStmt = $db->prepare("SELECT id FROM questions WHERE category_id = ?");
-        $qStmt->execute([$category_id]);
-        $pool = $qStmt->fetchAll(PDO::FETCH_COLUMN);
-        $questions = array_slice(cryptoShuffleArray(array_map('intval', $pool)), 0, $safeLimit);
+        $subtopicFilter = trim((string)($_GET['subtopic'] ?? ''));
+        $difficultyFilter = strtolower(trim((string)($_GET['difficulty'] ?? '')));
+        if (!in_array($difficultyFilter, ['medium', 'hard'], true)) {
+            $difficultyFilter = '';
+        }
+
+        $whereParts = ["category_id = ?", "COALESCE(is_active, 1) = 1"];
+        $qParams = [$category_id];
+        if ($subtopicFilter !== '') {
+            $whereParts[] = "subtopic = ?";
+            $qParams[] = $subtopicFilter;
+        }
+        if ($difficultyFilter !== '') {
+            $whereParts[] = "difficulty = ?";
+            $qParams[] = $difficultyFilter;
+        }
+
+        $qStmt = $db->prepare("SELECT id FROM questions WHERE " . implode(" AND ", $whereParts));
+        $qStmt->execute($qParams);
+        $pool = array_map('intval', $qStmt->fetchAll(PDO::FETCH_COLUMN));
+        $questions = array_slice(cryptoShuffleArray($pool), 0, $safeLimit);
+
+        // Jika hasil filter subtopik/kesulitan lebih sedikit dari kuota yang diminta, lengkapi dengan soal aktif pada kategori yg sama
+        if (count($questions) < $safeLimit && ($subtopicFilter !== '' || $difficultyFilter !== '')) {
+            $usedIds = array_flip($questions);
+            if ($subtopicFilter !== '') {
+                $fStmt = $db->prepare("SELECT id FROM questions WHERE category_id = ? AND subtopic = ? AND COALESCE(is_active, 1) = 1");
+                $fStmt->execute([$category_id, $subtopicFilter]);
+                foreach (cryptoShuffleArray(array_map('intval', $fStmt->fetchAll(PDO::FETCH_COLUMN))) as $qid) {
+                    if (!isset($usedIds[$qid])) {
+                        $usedIds[$qid] = true;
+                        $questions[] = $qid;
+                        if (count($questions) >= $safeLimit) break;
+                    }
+                }
+            }
+            if (count($questions) < $safeLimit && $subtopicFilter === '') {
+                $fStmt = $db->prepare("SELECT id FROM questions WHERE category_id = ? AND COALESCE(is_active, 1) = 1");
+                $fStmt->execute([$category_id]);
+                foreach (cryptoShuffleArray(array_map('intval', $fStmt->fetchAll(PDO::FETCH_COLUMN))) as $qid) {
+                    if (!isset($usedIds[$qid])) {
+                        $usedIds[$qid] = true;
+                        $questions[] = $qid;
+                        if (count($questions) >= $safeLimit) break;
+                    }
+                }
+            }
+        }
 
         if (empty($questions)) {
             header('Location: latihan.php?msg=' . urlencode('Belum ada soal pada kategori ini'));
@@ -206,6 +251,7 @@ if ($attempt['status'] === 'completed') {
 $questions = $db->query("
     SELECT ua.id as answer_id, ua.selected_option, ua.is_doubt,
            q.id as question_id, q.question_text, q.option_a, q.option_b, q.option_c, q.option_d, q.option_e,
+           q.subtopic, q.difficulty,
            c.code as cat_code, c.name as cat_name
     FROM user_answers ua
     JOIN questions q ON ua.question_id = q.id
@@ -287,27 +333,30 @@ $initialProgressPct = $total_q > 0 ? round(($initialAnsweredCount / $total_q) * 
                 </div>
 
                 <div class="question-box">
-                    <?= nl2br(htmlspecialchars($q['question_text'])) ?>
+                    <?= renderQuestionContent((string)$q['question_text']) ?>
                 </div>
 
-                <div class="option-list">
-                    <?php 
-                    $options = [
-                        'A' => $q['option_a'],
-                        'B' => $q['option_b'],
-                        'C' => $q['option_c'],
-                        'D' => $q['option_d'],
-                        'E' => $q['option_e'],
-                    ];
-                    foreach ($options as $optKey => $optVal): 
+                <?php
+                $options = [
+                    'A' => $q['option_a'],
+                    'B' => $q['option_b'],
+                    'C' => $q['option_c'],
+                    'D' => $q['option_d'],
+                    'E' => $q['option_e'],
+                ];
+                $isFiguralOpts = hasFiguralOptionSvg($options);
+                ?>
+                <div class="option-list<?= $isFiguralOpts ? ' option-list-figural' : '' ?>">
+                    <?php
+                    foreach ($options as $optKey => $optVal):
                         if ($optVal === null || trim((string)$optVal) === '') continue;
                         $isSelected = ($q['selected_option'] === $optKey);
                     ?>
                         <div class="option-item <?= $isSelected ? 'selected' : '' ?>" 
                              onclick="selectAnswer(<?= $q['answer_id'] ?>, '<?= $optKey ?>', <?= $index ?>)">
                             <div class="option-letter"><?= $optKey ?></div>
-                            <div style="font-size: 0.95rem; line-height: 1.5; padding-top: 3px;">
-                                <?= htmlspecialchars($optVal) ?>
+                            <div style="font-size: 0.95rem; line-height: 1.5; padding-top: 3px; flex: 1;">
+                                <?= renderQuestionContent((string)$optVal, true) ?>
                             </div>
                         </div>
                     <?php endforeach; ?>

@@ -108,21 +108,40 @@ function ensureSchemaCompatibility(PDO $db) {
         } catch (Exception $ex) {}
     }
 
-    // Sinkronisasi standar nama paket "Tryout CPNS" (110 soal) & Passing Grade resmi BKN
+    // Pastikan kolom kisi-kisi KepmenPAN-RB 674/2026 & status aktif tersedia pada tabel questions
+    $driver = $db->getAttribute(PDO::ATTR_DRIVER_NAME);
+    $addQuestionCol = static function (string $col, string $mysqlDef, string $sqliteDef) use ($db, $driver): void {
+        try {
+            $db->query("SELECT $col FROM questions LIMIT 1");
+        } catch (Exception $e) {
+            try {
+                $def = ($driver === 'mysql') ? $mysqlDef : $sqliteDef;
+                $db->exec("ALTER TABLE questions ADD COLUMN $col $def");
+            } catch (Exception $ex) {}
+        }
+    };
+    $addQuestionCol('subtopic', 'VARCHAR(60) NULL', 'TEXT NULL');
+    $addQuestionCol('difficulty', "VARCHAR(20) DEFAULT 'medium'", "TEXT DEFAULT 'medium'");
+    $addQuestionCol('is_active', 'TINYINT DEFAULT 1', 'INTEGER DEFAULT 1');
+
+    // Sinkronisasi standar nama paket "Tryout CPNS" (110 soal) & kisi-kisi resmi KepmenPAN-RB 674/2026
     try {
         $stmtPkg1 = $db->prepare("SELECT id, title FROM packages WHERE id = 1 LIMIT 1");
         $stmtPkg1->execute();
         $pkg1 = $stmtPkg1->fetch(PDO::FETCH_ASSOC);
-        if ($pkg1 && (stripos((string)$pkg1['title'], 'Tryout Akbar') !== false || strpos((string)$pkg1['title'], '2024/2025') !== false)) {
-            $newDesc = 'Simulasi resmi CAT BKN lengkap 110 butir soal acak dari bank soal: TWK (30 soal, PG 65), TIU (35 soal, PG 80), dan TKP (45 soal, PG 166) dalam 100 menit sesuai standar BKN.';
+        $cpnsPkgDesc = 'Simulasi resmi CAT BKN sesuai KepmenPAN-RB No. 674/2026: 110 soal tingkat menengah–sulit acak terstrata per sub-materi — TWK (30 soal, PG 65), TIU (35 soal, PG 80), dan TKP (45 soal, PG 166) dalam 100 menit.';
+        if ($pkg1 && (stripos((string)$pkg1['title'], 'Tryout Akbar') !== false || strpos((string)$pkg1['title'], '2024/2025') !== false || strpos((string)$pkg1['title'], 'Tryout CPNS') !== false)) {
             $db->prepare("UPDATE packages SET title = ?, description = ?, duration_minutes = 100, category_group = 'cpns' WHERE id = 1")
-               ->execute(['Tryout CPNS', $newDesc]);
+               ->execute(['Tryout CPNS', $cpnsPkgDesc]);
         }
 
-        // Pastikan passing grade resmi BKN selalu konsisten pada tabel categories
-        $db->exec("UPDATE categories SET passing_grade = 65 WHERE code = 'TWK' AND passing_grade != 65");
-        $db->exec("UPDATE categories SET passing_grade = 80 WHERE code = 'TIU' AND passing_grade != 80");
-        $db->exec("UPDATE categories SET passing_grade = 166 WHERE code = 'TKP' AND passing_grade != 166");
+        // Pastikan passing grade & deskripsi kisi-kisi resmi KepmenPAN-RB 674/2026 konsisten pada tabel categories
+        $db->prepare("UPDATE categories SET passing_grade = 65, description = ? WHERE code = 'TWK'")
+           ->execute(['Nasionalisme, Integritas, Bela Negara, Empat Konsensus Kebangsaan (Pancasila, UUD NRI 1945, NKRI, Bhinneka Tunggal Ika), dan Bahasa Indonesia (literasi & evaluasi informasi) sesuai KepmenPAN-RB No. 674/2026.']);
+        $db->prepare("UPDATE categories SET passing_grade = 80, description = ? WHERE code = 'TIU'")
+           ->execute(['Verbal (Silogisme, Penalaran Induktif, Analitis), Numerik (Berhitung, Deret Angka, Perbandingan Kuantitatif 2–3 Data, Soal Cerita), dan Figural (Serial, Analogi, Penalaran Matriks) sesuai KepmenPAN-RB No. 674/2026.']);
+        $db->prepare("UPDATE categories SET passing_grade = 166, description = ? WHERE code = 'TKP'")
+           ->execute(['Pelayanan Publik, Jejaring Kerja, Sosial Budaya, Adaptasi TIK secara Etis, Profesionalisme, dan Anti Radikalisme (skala bobot 1–5 realistis CAT BKN) sesuai KepmenPAN-RB No. 674/2026.']);
     } catch (Throwable $e) {}
 }
 

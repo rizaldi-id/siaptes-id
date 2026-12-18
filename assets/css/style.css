@@ -5192,3 +5192,119 @@ body.warm-reading-mode .ed-next-step {
     grid-template-columns: 1fr;
   }
 }
+
+/* ============================================================================
+   FIGURAL SVG DIAGRAM, DIFFICULTY & SUB-MATERI KEPMENPAN-RB 674/2026 STYLES
+   ============================================================================ */
+.figural-diagram-wrap {
+  margin: 0.9rem 0 0.35rem;
+  padding: 0.85rem;
+  background: #ffffff;
+  border: 1px solid var(--core-border);
+  border-radius: 12px;
+  display: flex;
+  justify-content: center;
+  align-items: center;
+  overflow-x: auto;
+}
+
+.figural-diagram-wrap svg {
+  max-width: 100%;
+  height: auto;
+  display: block;
+}
+
+.question-text-part {
+  margin-bottom: 0.35rem;
+}
+
+.option-list-figural {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(132px, 1fr));
+  gap: 0.75rem;
+}
+
+.option-list-figural .option-item {
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  text-align: center;
+  padding: 0.75rem;
+  gap: 0.5rem;
+}
+
+.figural-opt-wrap {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  pointer-events: none;
+}
+
+.figural-opt-wrap svg {
+  width: 84px;
+  height: 84px;
+  max-width: 100%;
+  display: block;
+  pointer-events: none;
+}
+
+.badge-subtopic {
+  background: #f1f5f9;
+  color: #334155;
+  border: 1px solid #cbd5e1;
+  font-weight: 700;
+}
+
+.badge-diff-medium {
+  background: #fef3c7;
+  color: #92400e;
+  border: 1px solid #fde68a;
+  font-weight: 700;
+}
+
+.badge-diff-hard {
+  background: #fee2e2;
+  color: #991b1b;
+  border: 1px solid #fecaca;
+  font-weight: 700;
+}
+
+.subtopic-analysis-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(225px, 1fr));
+  gap: 0.75rem;
+  margin-top: 1rem;
+}
+
+.subtopic-chip-card {
+  border: 1px solid var(--core-border);
+  background: var(--gray-50);
+  border-radius: var(--radius-sm);
+  padding: 0.75rem 0.9rem;
+}
+
+.subtopic-chip-head {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  gap: 0.5rem;
+  margin-bottom: 0.35rem;
+}
+
+.subtopic-chip-bar {
+  height: 6px;
+  background: #e2e8f0;
+  border-radius: 999px;
+  overflow: hidden;
+  margin-top: 0.45rem;
+}
+
+.subtopic-chip-fill {
+  height: 100%;
+  border-radius: 999px;
+}
+
+body.warm-reading-mode .figural-diagram-wrap,
+body.warm-reading-mode .option-list-figural .option-item {
+  background: #fffdf7;
+}

@@ -34,7 +34,7 @@ if (isset($_GET['tx_action']) && isset($_GET['tx_id'])) {
 }
 
 // Statistics
-$totalQuestions = $db->query("SELECT COUNT(*) FROM questions")->fetchColumn();
+$totalQuestions = $db->query("SELECT COUNT(*) FROM questions WHERE COALESCE(is_active, 1) = 1")->fetchColumn();
 $totalUsers = $db->query("SELECT COUNT(*) FROM users WHERE role = 'user'")->fetchColumn();
 $totalPackages = $db->query("SELECT COUNT(*) FROM packages")->fetchColumn();
 $totalAttempts = $db->query("SELECT COUNT(*) FROM exam_attempts WHERE status = 'completed'")->fetchColumn();

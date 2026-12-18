@@ -85,6 +85,9 @@ CREATE TABLE IF NOT EXISTS questions (
     score_d INTEGER DEFAULT 0,
     score_e INTEGER DEFAULT 0,
     explanation TEXT,
+    subtopic TEXT NULL,
+    difficulty TEXT DEFAULT 'medium',
+    is_active INTEGER DEFAULT 1,
     created_at DATETIME DEFAULT CURRENT_TIMESTAMP,
     FOREIGN KEY (category_id) REFERENCES categories(id) ON DELETE CASCADE,
     FOREIGN KEY (package_id) REFERENCES packages(id) ON DELETE SET NULL
@@ -133,6 +136,18 @@ try {
 
 try {
     $db->exec("ALTER TABLE packages ADD COLUMN category_group TEXT DEFAULT 'all'");
+} catch (Exception $e) {}
+
+try {
+    $db->exec("ALTER TABLE questions ADD COLUMN subtopic TEXT NULL");
+} catch (Exception $e) {}
+
+try {
+    $db->exec("ALTER TABLE questions ADD COLUMN difficulty TEXT DEFAULT 'medium'");
+} catch (Exception $e) {}
+
+try {
+    $db->exec("ALTER TABLE questions ADD COLUMN is_active INTEGER DEFAULT 1");
 } catch (Exception $e) {}
 
 // 7. Articles table & initial seed

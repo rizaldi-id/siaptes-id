@@ -96,6 +96,9 @@ $sql .= "  `score_c` INT DEFAULT 0,\n";
 $sql .= "  `score_d` INT DEFAULT 0,\n";
 $sql .= "  `score_e` INT DEFAULT 0,\n";
 $sql .= "  `explanation` TEXT,\n";
+$sql .= "  `subtopic` VARCHAR(60) DEFAULT NULL,\n";
+$sql .= "  `difficulty` VARCHAR(20) DEFAULT 'medium',\n";
+$sql .= "  `is_active` TINYINT DEFAULT 1,\n";
 $sql .= "  `created_at` DATETIME DEFAULT CURRENT_TIMESTAMP,\n";
 $sql .= "  FOREIGN KEY (`category_id`) REFERENCES `categories`(`id`) ON DELETE CASCADE,\n";
 $sql .= "  FOREIGN KEY (`package_id`) REFERENCES `packages`(`id`) ON DELETE SET NULL\n";
@@ -158,9 +161,10 @@ $sql .= ") ENGINE=InnoDB DEFAULT CHARSET=utf8mb4;\n\n";
 require_once __DIR__ . '/../includes/articles_helper.php';
 ensureArticlesTable($db);
 
-// Dump current data from sqlite to MySQL inserts
+// Dump current data from sqlite to MySQL inserts (export only active questions cleanly)
 foreach (["users", "categories", "packages", "questions", "articles"] as $t) {
-    $rows = $db->query("SELECT * FROM $t")->fetchAll();
+    $qSql = ($t === "questions") ? "SELECT * FROM questions WHERE COALESCE(is_active, 1) = 1" : "SELECT * FROM $t";
+    $rows = $db->query($qSql)->fetchAll();
     if (!empty($rows)) {
         $sql .= "-- Data for table `$t`\n";
         $cols = array_keys($rows[0]);

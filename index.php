@@ -29,7 +29,7 @@ $latestArticles = $db->query("
 $articleCats = getArticleCategories();
 
 // Statistik platform ringkas
-$totalQuestions = (int)$db->query("SELECT COUNT(*) FROM questions")->fetchColumn();
+$totalQuestions = (int)$db->query("SELECT COUNT(*) FROM questions WHERE COALESCE(is_active, 1) = 1")->fetchColumn();
 $totalUsers = (int)$db->query("SELECT COUNT(*) FROM users")->fetchColumn();
 $totalAttempts = (int)$db->query("SELECT COUNT(*) FROM exam_attempts WHERE status = 'completed'")->fetchColumn();
 

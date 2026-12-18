@@ -5,6 +5,7 @@ require_once __DIR__ . '/config/database.php';
 require_once __DIR__ . '/includes/tracks_helper.php';
 require_once __DIR__ . '/includes/articles_helper.php';
 require_once __DIR__ . '/includes/tryout_blueprint.php';
+require_once __DIR__ . '/includes/cpns2026_kisi.php';
 require_once __DIR__ . '/includes/icons.php';
 
 // Jika dipanggil lewat pencarian langsung ?search=...
@@ -38,7 +39,7 @@ $pkgPlaceholders = implode(',', array_fill(0, count($pkgGroups), '?'));
 $pkgStmt = $db->prepare("
     SELECT p.*, COUNT(q.id) AS question_count
     FROM packages p
-    LEFT JOIN questions q ON p.id = q.package_id
+    LEFT JOIN questions q ON p.id = q.package_id AND COALESCE(q.is_active, 1) = 1
     WHERE p.is_active = 1 AND p.category_group IN ($pkgPlaceholders)
     GROUP BY p.id
     ORDER BY CASE WHEN p.category_group = ? THEN 0 WHEN p.category_group = 'all' THEN 2 ELSE 1 END, p.id ASC
@@ -52,7 +53,7 @@ $compositions = $db->query("
     SELECT q.package_id, c.code, c.name, COUNT(q.id) AS q_cnt
     FROM questions q
     JOIN categories c ON q.category_id = c.id
-    WHERE q.package_id IS NOT NULL
+    WHERE q.package_id IS NOT NULL AND COALESCE(q.is_active, 1) = 1
     GROUP BY q.package_id, c.code, c.name
 ")->fetchAll(PDO::FETCH_ASSOC);
 $pkgMap = [];
@@ -66,13 +67,21 @@ $bankPlaceholders = implode(',', array_fill(0, count($bankGroups), '?'));
 $bankStmt = $db->prepare("
     SELECT c.*, COUNT(q.id) AS question_count
     FROM categories c
-    LEFT JOIN questions q ON c.id = q.category_id
+    LEFT JOIN questions q ON c.id = q.category_id AND COALESCE(q.is_active, 1) = 1
     WHERE c.category_group IN ($bankPlaceholders)
     GROUP BY c.id
     ORDER BY c.id ASC
 ");
 $bankStmt->execute($bankGroups);
 $bankCategories = $bankStmt->fetchAll(PDO::FETCH_ASSOC);
+
+// Kapasitas sub-materi CPNS 2026 aktif
+$hubSubtopicCounts = [];
+try {
+    foreach ($db->query("SELECT subtopic, COUNT(*) AS cnt FROM questions WHERE COALESCE(is_active, 1) = 1 AND subtopic IS NOT NULL AND subtopic != '' GROUP BY subtopic")->fetchAll(PDO::FETCH_ASSOC) as $sr) {
+        $hubSubtopicCounts[(string)$sr['subtopic']] = (int)$sr['cnt'];
+    }
+} catch (Throwable $e) {}
 
 // Urutkan agar kategori utama jalur (mis. KEDINASAN_TPA pada kedinasan) tampil lebih dulu
 usort($bankCategories, static function (array $a, array $b) use ($bankGroups): int {
@@ -410,6 +419,31 @@ require_once __DIR__ . '/includes/header.php';
                                 <form method="GET" action="exam.php" class="pjk-bank-form">
                                     <input type="hidden" name="action" value="start_practice">
                                     <input type="hidden" name="category_id" value="<?= (int)$cat['id'] ?>">
+                                    <?php
+                                    $catSubtopics = getCpns2026Subtopics((string)$cat['code']);
+                                    if (!empty($catSubtopics)):
+                                    ?>
+                                        <div class="pjk-bank-quota-row">
+                                            <label for="subtopic-<?= (int)$cat['id'] ?>">Sub-Materi:</label>
+                                            <select id="subtopic-<?= (int)$cat['id'] ?>" name="subtopic" class="form-control">
+                                                <option value="">Semua Kisi-Kisi 674/2026</option>
+                                                <?php foreach ($catSubtopics as $stCode => $stInfo):
+                                                    $stCnt = $hubSubtopicCounts[$stCode] ?? 0;
+                                                    if ($stCnt === 0) continue;
+                                                ?>
+                                                    <option value="<?= htmlspecialchars($stCode) ?>"><?= htmlspecialchars($stInfo['short_name']) ?> (<?= $stCnt ?>)</option>
+                                                <?php endforeach; ?>
+                                            </select>
+                                        </div>
+                                        <div class="pjk-bank-quota-row">
+                                            <label for="diff-<?= (int)$cat['id'] ?>">Kesulitan:</label>
+                                            <select id="diff-<?= (int)$cat['id'] ?>" name="difficulty" class="form-control">
+                                                <option value="">Menengah–Sulit</option>
+                                                <option value="medium">Menengah</option>
+                                                <option value="hard">Sulit (HOTS)</option>
+                                            </select>
+                                        </div>
+                                    <?php endif; ?>
                                     <div class="pjk-bank-quota-row">
                                         <label for="limit-<?= (int)$cat['id'] ?>">Kuota Soal:</label>
                                         <select id="limit-<?= (int)$cat['id'] ?>" name="limit" class="form-control">

@@ -2,6 +2,7 @@
 // admin/tambah_soal.php
 require_once __DIR__ . '/../includes/auth.php';
 require_once __DIR__ . '/../config/database.php';
+require_once __DIR__ . '/../includes/cpns2026_kisi.php';
 
 requireAdmin();
 $db = getDB();
@@ -25,6 +26,9 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
     $option_e = trim($_POST['option_e'] ?? '');
     $correct_option = $_POST['correct_option'] ?? null;
     $explanation = trim($_POST['explanation'] ?? '');
+    $subtopic = trim($_POST['subtopic'] ?? '') ?: null;
+    $difficulty = in_array($_POST['difficulty'] ?? '', ['medium', 'hard'], true) ? $_POST['difficulty'] : 'medium';
+    $is_active = isset($_POST['is_active']) ? 1 : 0;
 
     $score_a = intval($_POST['score_a'] ?? 0);
     $score_b = intval($_POST['score_b'] ?? 0);
@@ -41,14 +45,14 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
                     category_id = ?, package_id = ?, question_text = ?, 
                     option_a = ?, option_b = ?, option_c = ?, option_d = ?, option_e = ?, 
                     correct_option = ?, score_a = ?, score_b = ?, score_c = ?, score_d = ?, score_e = ?, 
-                    explanation = ?
+                    explanation = ?, subtopic = ?, difficulty = ?, is_active = ?
                 WHERE id = ?
             ");
             $stmt->execute([
                 $category_id, $package_id, $question_text,
                 $option_a, $option_b, $option_c, $option_d, $option_e,
                 $correct_option, $score_a, $score_b, $score_c, $score_d, $score_e,
-                $explanation, $editId
+                $explanation, $subtopic, $difficulty, $is_active, $editId
             ]);
             header("Location: soal.php?msg=Soal berhasil diperbarui");
             exit;
@@ -58,14 +62,14 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
                     category_id, package_id, question_text, 
                     option_a, option_b, option_c, option_d, option_e, 
                     correct_option, score_a, score_b, score_c, score_d, score_e, 
-                    explanation
-                ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
+                    explanation, subtopic, difficulty, is_active
+                ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
             ");
             $stmt->execute([
                 $category_id, $package_id, $question_text,
                 $option_a, $option_b, $option_c, $option_d, $option_e,
                 $correct_option, $score_a, $score_b, $score_c, $score_d, $score_e,
-                $explanation
+                $explanation, $subtopic, $difficulty, $is_active
             ]);
             header("Location: soal.php?msg=Soal baru berhasil ditambahkan");
             exit;
@@ -118,6 +122,33 @@ require_once __DIR__ . '/../includes/header.php';
                             </option>
                         <?php endforeach; ?>
                     </select>
+                </div>
+            </div>
+
+            <div class="grid-3">
+                <div class="form-group">
+                    <label>Sub-Materi Kisi-Kisi 674/2026</label>
+                    <select name="subtopic" class="form-control">
+                        <option value="">-- Umum / Non-CPNS --</option>
+                        <?php foreach (getCpns2026Subtopics() as $stCode => $stInfo): ?>
+                            <option value="<?= htmlspecialchars($stCode) ?>" <?= (($question['subtopic'] ?? '') === $stCode) ? 'selected' : '' ?>>
+                                [<?= htmlspecialchars($stInfo['category_code']) ?>] <?= htmlspecialchars($stInfo['short_name']) ?>
+                            </option>
+                        <?php endforeach; ?>
+                    </select>
+                </div>
+
+                <div class="form-group">
+                    <label>Tingkat Kesulitan</label>
+                    <select name="difficulty" class="form-control">
+                        <option value="medium" <?= (($question['difficulty'] ?? 'medium') === 'medium') ? 'selected' : '' ?>>Menengah</option>
+                        <option value="hard" <?= (($question['difficulty'] ?? '') === 'hard') ? 'selected' : '' ?>>Sulit (HOTS)</option>
+                    </select>
+                </div>
+
+                <div class="form-group" style="display: flex; align-items: center; gap: 0.5rem; padding-top: 1.7rem;">
+                    <input type="checkbox" name="is_active" id="q_is_active" value="1" <?= (!isset($question['is_active']) || (int)$question['is_active'] === 1) ? 'checked' : '' ?> style="width: 18px; height: 18px;">
+                    <label for="q_is_active" style="margin: 0; cursor: pointer;">Soal Aktif di Bank</label>
                 </div>
             </div>
 

@@ -8,11 +8,11 @@ $db = getDB();
 
 $selectedTrack = $_GET['track'] ?? 'all';
 
-// Fetch all active packages with total questions
+// Fetch all active packages with active question counts
 $pkgQuery = "
     SELECT p.*, COUNT(q.id) as question_count 
     FROM packages p 
-    LEFT JOIN questions q ON p.id = q.package_id 
+    LEFT JOIN questions q ON p.id = q.package_id AND COALESCE(q.is_active, 1) = 1
     WHERE p.is_active = 1 
 ";
 if ($selectedTrack === 'trial') {
@@ -29,7 +29,7 @@ $compositions = $db->query("
     SELECT q.package_id, c.code, c.name, COUNT(q.id) as q_cnt 
     FROM questions q 
     JOIN categories c ON q.category_id = c.id 
-    WHERE q.package_id IS NOT NULL 
+    WHERE q.package_id IS NOT NULL AND COALESCE(q.is_active, 1) = 1
     GROUP BY q.package_id, c.code, c.name
 ")->fetchAll();
 

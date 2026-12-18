@@ -46,7 +46,7 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
 $packages = $db->query("
     SELECT p.*, COUNT(q.id) as question_count 
     FROM packages p 
-    LEFT JOIN questions q ON p.id = q.package_id 
+    LEFT JOIN questions q ON p.id = q.package_id AND COALESCE(q.is_active, 1) = 1
     GROUP BY p.id 
     ORDER BY p.id DESC
 ")->fetchAll();

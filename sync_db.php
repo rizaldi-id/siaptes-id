@@ -9,14 +9,18 @@ $db = getDB();
 ensureArticlesTable($db);
 $driver = $db->getAttribute(PDO::ATTR_DRIVER_NAME);
 
-// Hitung kapasitas bank soal di database/all_questions.json
+// Hitung kapasitas bank soal aktif di database/all_questions.json
 $jsonPath = __DIR__ . '/database/all_questions.json';
 $jsonTotal = 0;
 if (file_exists($jsonPath)) {
-    @ini_set('memory_limit', '256M');
+    @ini_set('memory_limit', '384M');
     $tmpJson = json_decode(file_get_contents($jsonPath), true);
     if (is_array($tmpJson) && isset($tmpJson['questions'])) {
-        $jsonTotal = count($tmpJson['questions']);
+        foreach ($tmpJson['questions'] as $jq) {
+            if ((int)($jq['is_active'] ?? 1) === 1) {
+                $jsonTotal++;
+            }
+        }
     }
     unset($tmpJson);
 }
@@ -24,19 +28,22 @@ if (file_exists($jsonPath)) {
 $syncMessage = '';
 if (isset($_POST['sync'])) {
     require_once __DIR__ . '/database/seed_siaptes.php';
-    $newTotal = (int)$db->query("SELECT COUNT(*) FROM questions")->fetchColumn();
+    $activeTotal = (int)$db->query("SELECT COUNT(*) FROM questions WHERE COALESCE(is_active, 1) = 1")->fetchColumn();
     $addedNow = isset($seedAddedCount) ? (int)$seedAddedCount : 0;
-    $syncMessage = "✅ Berhasil disinkronkan! Ditambahkan <b>" . number_format($addedNow) . " soal baru</b> — total sekarang <b>" . number_format($newTotal) . " butir soal</b> di database aktif (" . strtoupper($driver) . ").";
+    $updatedNow = isset($seedUpdatedCount) ? (int)$seedUpdatedCount : 0;
+    $archivedNow = isset($seedArchivedCount) ? (int)$seedArchivedCount : 0;
+    $syncMessage = "✅ Berhasil disinkronkan! Ditambahkan <b>" . number_format($addedNow) . " soal baru</b>, diperbarui <b>" . number_format($updatedNow) . "</b>, dan diarsipkan <b>" . number_format($archivedNow) . "</b> soal lawas. Total soal aktif sekarang <b>" . number_format($activeTotal) . " butir</b> (" . strtoupper($driver) . ").";
 }
 
-$qCount = (int)$db->query("SELECT COUNT(*) FROM questions")->fetchColumn();
+$qCount = (int)$db->query("SELECT COUNT(*) FROM questions WHERE COALESCE(is_active, 1) = 1")->fetchColumn();
+$qArchivedCount = (int)$db->query("SELECT COUNT(*) FROM questions WHERE COALESCE(is_active, 1) = 0")->fetchColumn();
 $cCount = (int)$db->query("SELECT COUNT(*) FROM categories")->fetchColumn();
 $pCount = (int)$db->query("SELECT COUNT(*) FROM packages")->fetchColumn();
 $artCount = (int)$db->query("SELECT COUNT(*) FROM articles WHERE is_published = 1")->fetchColumn();
 $catBreakdown = $db->query("
     SELECT c.id, c.code, c.name, c.category_group, c.passing_grade, COUNT(q.id) as total_q
     FROM categories c
-    LEFT JOIN questions q ON q.category_id = c.id
+    LEFT JOIN questions q ON q.category_id = c.id AND COALESCE(q.is_active, 1) = 1
     GROUP BY c.id
     ORDER BY c.id ASC
 ")->fetchAll(PDO::FETCH_ASSOC);
@@ -79,7 +86,7 @@ $catBreakdown = $db->query("
     <ul>
         <li>Kategori Ujian: <b><?= $cCount ?></b></li>
         <li>Paket Tryout: <b><?= $pCount ?></b></li>
-        <li>Bank Soal Terpasang: <b><?= number_format($qCount) ?> butir soal</b></li>
+        <li>Bank Soal Aktif: <b><?= number_format($qCount) ?> butir soal</b> (<?= number_format($qArchivedCount) ?> soal lawas diarsipkan aman)</li>
         <li>Artikel Terbit (SEO): <b><?= number_format($artCount) ?> artikel</b></li>
     </ul>
 

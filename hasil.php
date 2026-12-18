@@ -3,6 +3,7 @@
 require_once __DIR__ . '/includes/auth.php';
 require_once __DIR__ . '/config/database.php';
 require_once __DIR__ . '/includes/tryout_blueprint.php';
+require_once __DIR__ . '/includes/cpns2026_kisi.php';
 
 requireLogin();
 $db = getDB();
@@ -26,7 +27,7 @@ if (!$attempt) {
 $results = $db->query("
     SELECT ua.*, 
            q.question_text, q.option_a, q.option_b, q.option_c, q.option_d, q.option_e, 
-           q.correct_option, q.explanation,
+           q.correct_option, q.explanation, q.subtopic, q.difficulty,
            q.score_a, q.score_b, q.score_c, q.score_d, q.score_e,
            c.code as cat_code, c.name as cat_name, c.passing_grade as cat_pg
     FROM user_answers ua
@@ -36,10 +37,11 @@ $results = $db->query("
     ORDER BY ua.id ASC
 ")->fetchAll();
 
-// Dynamic category grouping
+// Dynamic category & subtopic grouping
 $catSummaries = [];
 $catScoresMap = [];
 $catMaxMap = [];
+$subtopicSummaries = [];
 foreach ($results as $item) {
     $code = $item['cat_code'];
     if (!isset($catSummaries[$code])) {
@@ -59,6 +61,23 @@ foreach ($results as $item) {
     $catSummaries[$code]['max_score'] += 5;
     $catScoresMap[$code] += (int)$item['score_obtained'];
     $catMaxMap[$code] += 5;
+
+    $subCode = trim((string)($item['subtopic'] ?? ''));
+    if ($subCode !== '') {
+        if (!isset($subtopicSummaries[$subCode])) {
+            $subtopicSummaries[$subCode] = [
+                'code' => $subCode,
+                'cat_code' => $code,
+                'label' => getCpns2026SubtopicLabel($subCode, true),
+                'score' => 0,
+                'max_score' => 0,
+                'count' => 0,
+            ];
+        }
+        $subtopicSummaries[$subCode]['score'] += (int)$item['score_obtained'];
+        $subtopicSummaries[$subCode]['max_score'] += 5;
+        $subtopicSummaries[$subCode]['count']++;
+    }
 }
 
 // Evaluasi passing grade konsisten dengan standar resmi BKN / blueprint paket
@@ -156,6 +175,54 @@ require_once __DIR__ . '/includes/header.php';
             </div>
         <?php endforeach; ?>
     </div>
+
+    <?php if (!empty($subtopicSummaries)): ?>
+        <div style="margin-top: 1.5rem; padding-top: 1.25rem; border-top: 1px solid var(--core-border-light);">
+            <div style="display: flex; justify-content: space-between; align-items: center; flex-wrap: wrap; gap: 0.5rem;">
+                <h3 style="font-size: 1.02rem; font-weight: 800; color: var(--core-navy); margin: 0;">
+                    Pemetaan Capaian Per Sub-Materi (KepmenPAN-RB 674/2026)
+                </h3>
+                <span style="font-size: 0.78rem; color: var(--core-text-muted);">Evaluasi kekuatan &amp; area perbaikan per kisi-kisi resmi</span>
+            </div>
+            <div class="subtopic-analysis-grid">
+                <?php foreach ($subtopicSummaries as $sub):
+                    $sPct = $sub['max_score'] > 0 ? round(($sub['score'] / $sub['max_score']) * 100) : 0;
+                    $barColor = ($sPct >= 70) ? 'var(--core-success)' : (($sPct >= 50) ? '#d97706' : 'var(--core-danger)');
+                ?>
+                    <div class="subtopic-chip-card">
+                        <div class="subtopic-chip-head">
+                            <span class="badge badge-<?= htmlspecialchars(strtolower($sub['cat_code'])) ?>" style="font-size: 0.68rem;"><?= htmlspecialchars($sub['cat_code']) ?></span>
+                            <span style="font-size: 0.76rem; font-weight: 700; color: var(--core-navy);"><?= $sub['score'] ?> / <?= $sub['max_score'] ?> (<?= $sPct ?>%)</span>
+                        </div>
+                        <div style="font-size: 0.84rem; font-weight: 700; color: var(--core-text); line-height: 1.35;">
+                            <?= htmlspecialchars($sub['label']) ?> <span style="font-weight: 500; color: var(--core-text-muted);">(<?= (int)$sub['count'] ?> soal)</span>
+                        </div>
+                        <div class="subtopic-chip-bar">
+                            <div class="subtopic-chip-fill" style="width: <?= $sPct ?>%; background: <?= $barColor ?>;"></div>
+                        </div>
+                    </div>
+                <?php endforeach; ?>
+            </div>
+        </div>
+    <?php endif; ?>
+
+    <?php if (!empty($passingEval['is_bkn_cpns'])):
+        $thresholds = getCpns2026PassingThresholds();
+        $tiuSc = (int)($catScoresMap['TIU'] ?? 0);
+        $cumSc = (int)$attempt['total_score'];
+    ?>
+        <div style="margin-top: 1.15rem; padding: 0.85rem 1rem; background: var(--core-navy-subtle); border: 1px solid var(--core-border); border-radius: var(--radius-sm); font-size: 0.82rem; color: var(--core-text-muted);">
+            <b style="color: var(--core-navy);">Referensi Ambang Batas Kebutuhan Khusus (Lampiran II KepmenPAN-RB 674/2026):</b>
+            <?php foreach ($thresholds as $tKey => $tInfo): if ($tKey === 'umum') continue;
+                $passSpec = ($cumSc >= (int)$tInfo['cumulative'] && $tiuSc >= (int)$tInfo['tiu']);
+            ?>
+                <span style="display: inline-block; margin-left: 0.75rem;">
+                    <b><?= htmlspecialchars($tInfo['label']) ?>:</b> <?= htmlspecialchars($tInfo['summary']) ?>
+                    (<?= $passSpec ? '<b style="color:var(--core-success);">Memenuhi</b>' : '<b style="color:var(--core-danger);">Belum</b>' ?>)
+                </span>
+            <?php endforeach; ?>
+        </div>
+    <?php endif; ?>
 </div>
 
 <!-- Pembahasan Soal Lengkap -->
@@ -170,31 +237,41 @@ require_once __DIR__ . '/includes/header.php';
         $isSkipped = empty($item['selected_option']);
     ?>
         <div class="card" style="margin-bottom: 1.5rem; border-left: 4px solid <?= $isWeighted ? '#f59e0b' : ($isCorrect ? 'var(--core-success)' : ($isSkipped ? 'var(--gray-300)' : 'var(--core-danger)')) ?>;">
-            <div style="display: flex; justify-content: space-between; align-items: center; margin-bottom: 0.75rem;">
+            <div style="display: flex; justify-content: space-between; align-items: center; margin-bottom: 0.75rem; flex-wrap: wrap; gap: 0.5rem;">
                 <span style="font-weight: 700; color: var(--core-navy);">Soal No. <?= $index + 1 ?></span>
-                <div style="display: flex; gap: 0.5rem; align-items: center;">
+                <div style="display: flex; gap: 0.45rem; align-items: center; flex-wrap: wrap;">
                     <span class="badge badge-<?= strtolower($item['cat_code']) ?>"><?= $item['cat_code'] ?> - <?= $item['cat_name'] ?></span>
+                    <?php if (!empty($item['subtopic'])): ?>
+                        <span class="badge badge-subtopic"><?= htmlspecialchars(getCpns2026SubtopicLabel((string)$item['subtopic'], true)) ?></span>
+                    <?php endif; ?>
+                    <?php if (!empty($item['difficulty'])):
+                        $dMeta = getDifficultyMeta((string)$item['difficulty']);
+                    ?>
+                        <span class="badge <?= htmlspecialchars($dMeta['badge_class']) ?>"><?= htmlspecialchars($dMeta['short']) ?></span>
+                    <?php endif; ?>
                     <span style="font-weight: 700; font-size: 0.9rem; padding: 2px 8px; border-radius: var(--radius-sm); background: var(--gray-100); color: var(--core-navy);">
                         Skor Diperoleh: +<?= $item['score_obtained'] ?>
                     </span>
                 </div>
             </div>
 
-            <div style="font-size: 1rem; line-height: 1.6; margin-bottom: 1rem; white-space: pre-line;">
-                <?= htmlspecialchars($item['question_text']) ?>
+            <div style="font-size: 1rem; line-height: 1.6; margin-bottom: 1rem;">
+                <?= renderQuestionContent((string)$item['question_text']) ?>
             </div>
 
             <!-- Opsi Jawaban -->
-            <div style="display: flex; flex-direction: column; gap: 0.5rem; margin-bottom: 1rem;">
-                <?php 
-                $options = [
-                    'A' => ['text' => $item['option_a'], 'score' => $item['score_a']],
-                    'B' => ['text' => $item['option_b'], 'score' => $item['score_b']],
-                    'C' => ['text' => $item['option_c'], 'score' => $item['score_c']],
-                    'D' => ['text' => $item['option_d'], 'score' => $item['score_d']],
-                    'E' => ['text' => $item['option_e'], 'score' => $item['score_e']],
-                ];
-
+            <?php
+            $options = [
+                'A' => ['text' => $item['option_a'], 'score' => $item['score_a']],
+                'B' => ['text' => $item['option_b'], 'score' => $item['score_b']],
+                'C' => ['text' => $item['option_c'], 'score' => $item['score_c']],
+                'D' => ['text' => $item['option_d'], 'score' => $item['score_d']],
+                'E' => ['text' => $item['option_e'], 'score' => $item['score_e']],
+            ];
+            $isFiguralOpts = hasFiguralOptionSvg($options);
+            ?>
+            <div class="<?= $isFiguralOpts ? 'option-list-figural' : '' ?>" style="<?= $isFiguralOpts ? 'margin-bottom: 1rem;' : 'display: flex; flex-direction: column; gap: 0.5rem; margin-bottom: 1rem;' ?>">
+                <?php
                 foreach ($options as $optKey => $optData): 
                     if ($optData['text'] === null || trim((string)$optData['text']) === '') continue;
                     $isSelected = ($item['selected_option'] === $optKey);
@@ -211,12 +288,12 @@ require_once __DIR__ . '/includes/header.php';
                         $bgColor = '#ecfdf5';
                     }
                 ?>
-                    <div style="display: flex; align-items: flex-start; gap: 0.75rem; padding: 0.65rem 0.85rem; border: 1.5px solid <?= $borderColor ?>; background: <?= $bgColor ?>; border-radius: var(--radius-sm); font-size: 0.9rem;">
+                    <div style="display: flex; <?= $isFiguralOpts ? 'flex-direction: column; align-items: center; text-align: center;' : 'align-items: flex-start;' ?> gap: 0.65rem; padding: 0.65rem 0.85rem; border: 1.5px solid <?= $borderColor ?>; background: <?= $bgColor ?>; border-radius: var(--radius-sm); font-size: 0.9rem;">
                         <span style="font-weight: 700; width: 24px; height: 24px; border-radius: 50%; display: flex; align-items: center; justify-content: center; background: <?= $isSelected ? 'var(--core-navy)' : 'var(--gray-200)' ?>; color: <?= $isSelected ? '#fff' : 'var(--core-navy)' ?>; flex-shrink: 0; font-size: 0.8rem;">
                             <?= $optKey ?>
                         </span>
                         <div style="flex: 1;">
-                            <?= htmlspecialchars($optData['text']) ?>
+                            <?= renderQuestionContent((string)$optData['text'], true) ?>
                         </div>
                         <?php if ($isSelected): ?>
                             <span style="font-size: 0.75rem; font-weight: 700; color: var(--core-navy);">[Jawaban Anda]</span>

@@ -2,16 +2,17 @@
 // latihan.php
 require_once __DIR__ . '/includes/auth.php';
 require_once __DIR__ . '/config/database.php';
+require_once __DIR__ . '/includes/cpns2026_kisi.php';
 
 $db = getDB();
 
 $selectedGroup = $_GET['group'] ?? 'all';
 
-// Fetch categories with question counts
+// Fetch categories with active question counts
 $query = "
     SELECT c.*, COUNT(q.id) as question_count 
     FROM categories c 
-    LEFT JOIN questions q ON c.id = q.category_id 
+    LEFT JOIN questions q ON c.id = q.category_id AND COALESCE(q.is_active, 1) = 1
 ";
 if ($selectedGroup !== 'all') {
     $query .= " WHERE c.category_group = " . $db->quote($selectedGroup);
@@ -19,6 +20,20 @@ if ($selectedGroup !== 'all') {
 $query .= " GROUP BY c.id ORDER BY c.id ASC";
 
 $categories = $db->query($query)->fetchAll();
+
+// Hitung kapasitas soal aktif per sub-materi CPNS 2026
+$subtopicCounts = [];
+try {
+    $subRows = $db->query("
+        SELECT subtopic, COUNT(*) as cnt
+        FROM questions
+        WHERE COALESCE(is_active, 1) = 1 AND subtopic IS NOT NULL AND subtopic != ''
+        GROUP BY subtopic
+    ")->fetchAll(PDO::FETCH_ASSOC);
+    foreach ($subRows as $sr) {
+        $subtopicCounts[(string)$sr['subtopic']] = (int)$sr['cnt'];
+    }
+} catch (Throwable $e) {}
 
 $page_title = "Bank Soal & Latihan Mandiri - SIAP TES";
 require_once __DIR__ . '/includes/header.php';
@@ -72,6 +87,32 @@ require_once __DIR__ . '/includes/header.php';
                 <form method="GET" action="exam.php" style="display: flex; flex-direction: column; gap: 0.75rem;">
                     <input type="hidden" name="action" value="start_practice">
                     <input type="hidden" name="category_id" value="<?= $cat['id'] ?>">
+
+                    <?php
+                    $catSubtopics = getCpns2026Subtopics((string)$cat['code']);
+                    if (!empty($catSubtopics)):
+                    ?>
+                        <div style="display: flex; align-items: center; gap: 0.5rem;">
+                            <label style="font-size: 0.8rem; font-weight: 700; color: var(--core-navy); flex-shrink: 0; min-width: 78px;">Sub-Materi:</label>
+                            <select name="subtopic" class="form-control" style="padding: 0.36rem 0.55rem; font-size: 0.82rem;">
+                                <option value="">Semua Kisi-Kisi 674/2026 (Acak)</option>
+                                <?php foreach ($catSubtopics as $stCode => $stInfo):
+                                    $stCnt = $subtopicCounts[$stCode] ?? 0;
+                                    if ($stCnt === 0) continue;
+                                ?>
+                                    <option value="<?= htmlspecialchars($stCode) ?>"><?= htmlspecialchars($stInfo['short_name']) ?> (<?= $stCnt ?>)</option>
+                                <?php endforeach; ?>
+                            </select>
+                        </div>
+                        <div style="display: flex; align-items: center; gap: 0.5rem;">
+                            <label style="font-size: 0.8rem; font-weight: 700; color: var(--core-navy); flex-shrink: 0; min-width: 78px;">Kesulitan:</label>
+                            <select name="difficulty" class="form-control" style="padding: 0.36rem 0.55rem; font-size: 0.82rem;">
+                                <option value="">Campuran Menengah–Sulit</option>
+                                <option value="medium">Menengah</option>
+                                <option value="hard">Sulit (HOTS)</option>
+                            </select>
+                        </div>
+                    <?php endif; ?>
 
                     <div style="display: flex; align-items: center; gap: 0.5rem;">
                         <label style="font-size: 0.825rem; font-weight: 700; color: var(--core-navy); flex-shrink: 0;">Pilih Kuota:</label>
