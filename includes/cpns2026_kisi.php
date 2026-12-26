@@ -439,12 +439,16 @@ if (!function_exists('renderQuestionContent')) {
      */
     function renderQuestionContent(string $text, bool $isOption = false): string
     {
-        if (strpos($text, '[FIGURAL_SVG]') === false && strpos($text, '[OPT_SVG]') === false) {
+        if (
+            strpos($text, '[FIGURAL_SVG]') === false &&
+            strpos($text, '[OPT_SVG]') === false &&
+            strpos($text, '[FIGURAL_IMG]') === false
+        ) {
             $escaped = htmlspecialchars($text, ENT_QUOTES, 'UTF-8');
             return $isOption ? $escaped : nl2br($escaped);
         }
 
-        $pattern = '/(\[FIGURAL_SVG\].*?\[\/FIGURAL_SVG\]|\[OPT_SVG\].*?\[\/OPT_SVG\])/s';
+        $pattern = '/(\[FIGURAL_SVG\].*?\[\/FIGURAL_SVG\]|\[OPT_SVG\].*?\[\/OPT_SVG\]|\[FIGURAL_IMG\].*?\[\/FIGURAL_IMG\])/s';
         $parts = preg_split($pattern, $text, -1, PREG_SPLIT_DELIM_CAPTURE);
         if ($parts === false) {
             return nl2br(htmlspecialchars($text, ENT_QUOTES, 'UTF-8'));
@@ -466,6 +470,12 @@ if (!function_exists('renderQuestionContent')) {
                 $cleanSvg = sanitizeInlineFiguralSvg($rawSvg);
                 if ($cleanSvg !== '') {
                     $html .= '<div class="figural-opt-wrap">' . $cleanSvg . '</div>';
+                }
+            } elseif (strpos($part, '[FIGURAL_IMG]') === 0 && substr($part, -14) === '[/FIGURAL_IMG]') {
+                $imgPath = trim(substr($part, 13, -14));
+                if (preg_match('#^assets/img/figural_261226/[A-Za-z0-9_-]+\.png$#', $imgPath)) {
+                    $safeSrc = htmlspecialchars($imgPath, ENT_QUOTES, 'UTF-8');
+                    $html .= '<div class="figural-diagram-wrap figural-img-wrap"><img src="' . $safeSrc . '" alt="Diagram Soal Figural TIU" class="figural-img" loading="lazy"></div>';
                 }
             } else {
                 $trimmed = trim($part, "\r\n");
@@ -502,6 +512,7 @@ if (!function_exists('stripFiguralMarkupForPreview')) {
     function stripFiguralMarkupForPreview(string $text): string
     {
         $clean = preg_replace('/\[FIGURAL_SVG\].*?\[\/FIGURAL_SVG\]/s', ' [Diagram Figural] ', $text);
+        $clean = preg_replace('/\[FIGURAL_IMG\].*?\[\/FIGURAL_IMG\]/s', ' [Diagram Figural] ', (string)$clean);
         $clean = preg_replace('/\[OPT_SVG\].*?\[\/OPT_SVG\]/s', ' [Opsi Gambar] ', (string)$clean);
         return trim((string)preg_replace('/\s+/', ' ', (string)$clean));
     }
